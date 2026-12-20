@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>FounderAudio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://archive.org https://*.archive.org; img-src 'self' https://archive.org https://*.archive.org; media-src blob: https://archive.org https://*.archive.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FounderAudio">
+<meta name="theme-color" content="#111714">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>FounderAudio</h1>
+  <nav id="ansichten" aria-label="Ansicht"></nav>
+</header>
+<main>
+  <section id="weiter" hidden aria-label="Weiterhören"></section>
+  <section id="filter" aria-label="Suche und Filter">
+    <input id="suche" type="search" placeholder="Titel, Autor oder Frage suchen" aria-label="Suche">
+    <select id="kategorie" aria-label="Kategorie"><option value="">Alle Kategorien</option></select>
+    <select id="nachweis" aria-label="Hörbuch-Nachweis">
+      <option value="belegt">Hörbuch belegt</option>
+      <option value="">Alle Titel</option>
+      <option value="offen">Hörbuch nicht belegt</option>
+    </select>
+    <select id="sprache" aria-label="Sprache">
+      <option value="">Alle Sprachen</option>
+      <option value="de">Auf Deutsch gefunden</option>
+    </select>
+    <select id="sortierung" aria-label="Sortierung">
+      <option value="rang">Empfohlene Reihenfolge</option>
+      <option value="titel">Titel A bis Z</option>
+      <option value="belastbar">Sterne, nach Stimmenzahl gewichtet</option>
+      <option value="sterne">Reine Sterne</option>
+      <option value="kurz">Kürzeste zuerst</option>
+      <option value="neu">Neueste zuerst</option>
+    </select>
+  </section>
+  <p id="anzahl" role="status"></p>
+  <section id="plan" hidden aria-label="Hörplan">
+    <label>Pro Tag
+      <select id="minuten"><option value="30">30 Minuten</option><option value="60">1 Stunde</option><option value="90">1,5 Stunden</option><option value="120">2 Stunden</option></select>
+    </label>
+    <label>Tempo
+      <select id="tempo"><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+    </label>
+    <p id="plantext"></p>
+  </section>
+  <section id="speicher" hidden aria-label="Speicherbedarf">
+    <label>Tonqualität
+      <select id="bitrate"><option value="64">64 kbit/s</option><option value="96">96 kbit/s</option><option value="128">128 kbit/s</option></select>
+    </label>
+    <p id="speichertext"></p>
+  </section>
+  <ol id="liste"></ol>
+  <button id="mehr" type="button" hidden>Mehr anzeigen</button>
+</main>
+<footer>
+  <a id="iphone" hidden>Privater Link fürs iPhone</a>
+  <a href="/api/sicherung" download>Sicherung speichern</a>
+  <label class="datei">Sicherung einlesen<input id="einlesen" type="file" accept="application/json,.json"></label>
+</footer>
+<dialog id="detail" aria-labelledby="d-titel"></dialog>
+<section id="player" hidden aria-label="Player">
+  <audio id="ton" preload="metadata"></audio>
+  <button id="p-auf" type="button" aria-expanded="false" aria-label="Player vergrößern"><span aria-hidden="true"></span></button>
+  <img id="p-cover" alt="">
+  <div id="p-text"><strong id="p-titel"></strong><span id="p-autor"></span><span id="p-kaptext"></span></div>
+  <div id="p-zeit">
+    <input id="p-lauf" type="range" min="0" value="0" step="1" aria-label="Stelle im Kapitel">
+    <div><span id="p-jetzt"></span><span id="p-rest"></span><span id="p-laenge"></span></div>
+  </div>
+  <div id="p-tasten">
+    <button id="p-kap-zurueck" type="button" aria-label="Voriges Kapitel">⏮&#xFE0E;</button>
+    <button id="p-zurueck" type="button" aria-label="30 Sekunden zurück">−30</button>
+    <button id="p-start" type="button" class="hoeren" aria-label="Abspielen">▶</button>
+    <button id="p-vor" type="button" aria-label="30 Sekunden vor">+30</button>
+    <button id="p-kap-vor" type="button" aria-label="Nächstes Kapitel">⏭&#xFE0E;</button>
+  </div>
+  <div id="p-mehr">
+    <label>Tempo<select id="p-tempo"><option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option><option value="2.5">2,5×</option><option value="3">3×</option></select></label>
+    <label>Schlafen<select id="p-schlaf"><option value="0">Aus</option><option value="15">15 Min.</option><option value="30">30 Min.</option><option value="45">45 Min.</option><option value="60">60 Min.</option><option value="kapitel">Kapitelende</option></select></label>
+    <label>Kapitel<select id="p-kapitel"></select></label>
+    <button id="p-marke" type="button">Lesezeichen</button>
+  </div>
+</section>
+<p id="meldung" role="alert" hidden></p>
+<script src="lokal.js"></script>
+<script src="app.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

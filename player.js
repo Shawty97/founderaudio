@@ -1,0 +1,184 @@
+"use strict";
+// Spielt ganze Gratis-Hoerbuecher vom Internet Archive, geladene Buecher aus dem Speicher des Geraets.
+const SICHERN_ALLE_MS = 15000;
+const SPEICHER = "buecher";
+const player = {titel: null, kapitel: [], nr: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafBis: 0, schlafKapitel: false};
+const ton = $("ton");
+
+const uhrzeit = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60].map(x => String(x).padStart(2, "0")).join(":");
+const kapitelVon = t => rufe("/api/kapitel/" + encodeURIComponent(t.id));
+const gibFrei = q => { if (q?.url.startsWith("blob:")) URL.revokeObjectURL(q.url); };
+
+/** Geladenes Kapitel aus dem Speicher, sonst Streaming. */
+async function quelleFuer(nr) {
+  const k = player.kapitel[nr];
+  if (!k) return null;
+  const treffer = window.caches && await (await caches.open(SPEICHER)).match(k.url);
+  return {nr, url: treffer ? URL.createObjectURL(await treffer.blob()) : k.url};
+}
+
+async function sichereHoerstand(beimVerlassen = false) {
+  if (!player.titel || !player.kapitel.length) return;
+  player.gesichert = Date.now();
+  const id = player.titel.id, werte = {kapitel: player.nr, sekunde: Math.floor(player.start || ton.currentTime || 0)};
+  stand = {...stand, [id]: {...LEER, ...stand[id], ...werte, geaendert: new Date().toISOString()}};
+  if (!beimVerlassen) zeichneWeiter();
+  try {
+    await rufe("/api/stand/" + encodeURIComponent(id),
+      {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(werte), keepalive: beimVerlassen});
+  } catch (e) { if (!beimVerlassen) melde("Hörstand nicht gespeichert: " + e.message); }
+}
+
+function starte(q, sekunde, spielen) {
+  const k = player.kapitel[q.nr];
+  gibFrei(player.quelle);
+  Object.assign(player, {quelle: q, nr: q.nr, start: sekunde, naechste: null});
+  ton.src = q.url;
+  ton.playbackRate = ton.defaultPlaybackRate = Number($("p-tempo").value);
+  $("p-kapitel").value = String(q.nr);
+  $("p-kaptext").textContent = `Kapitel ${q.nr + 1} von ${player.kapitel.length} · ${k.titel}`;
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: k.titel, artist: player.titel.autor, album: player.titel.titel,
+    artwork: [{src: archivBild(player.titel)}]});
+  zeigeLauf();
+  if (spielen) ton.play().catch(e => { if (e.name !== "AbortError") melde("Tippe im Player auf Start."); });
+  // Naechstes Kapitel schon bereitlegen, damit der Wechsel auch bei gesperrtem Bildschirm ohne Wartezeit klappt
+  const auftrag = player.auftrag;
+  quelleFuer(q.nr + 1).then(n => { if (auftrag === player.auftrag) player.naechste = n; else gibFrei(n); }).catch(() => {});
+}
+
+async function ladeKapitel(nr, sekunde = 0, spielen = true) {
+  if (!player.kapitel[nr]) return;
+  const auftrag = ++player.auftrag;
+  if (player.naechste?.nr === nr) return starte(player.naechste, sekunde, spielen);
+  gibFrei(player.naechste);
+  const q = await quelleFuer(nr);
+  if (auftrag === player.auftrag) starte(q, sekunde, spielen); else gibFrei(q);
+}
+
+async function hoere(t) {
+  if (player.titel?.id === t.id && player.kapitel.length) return ton.play();
+  try {
+    if (player.titel) { ton.pause(); await sichereHoerstand(); }
+    melde("Kapitel werden geladen");
+    const kapitel = await kapitelVon(t);
+    if (!kapitel.length) throw new Error("keine Kapitel gefunden");
+    Object.assign(player, {titel: t, kapitel});
+    $("p-titel").textContent = t.titel;
+    $("p-autor").textContent = t.autor;
+    $("p-cover").src = archivBild(t);
+    $("p-kapitel").replaceChildren(...kapitel.map((k, i) => el("option", {value: String(i)}, `${i + 1}. ${k.titel} (${uhrzeit(k.sekunden)})`)));
+    $("player").hidden = false;
+    document.body.classList.add("mit-player");
+    const s = st(t);
+    await ladeKapitel(Math.min(s.kapitel ?? 0, kapitel.length - 1), s.sekunde ?? 0);
+    $("meldung").hidden = true;
+  } catch (e) { melde("Hörbuch nicht geladen: " + e.message); }
+}
+
+const springe = s => { ton.currentTime = Math.max(0, Math.min(ton.duration || Infinity, ton.currentTime + s)); };
+const wechsle = schritt => ladeKapitel(player.nr + schritt);
+const spieleOderPausiere = () => ton.paused ? ton.play().catch(e => melde("Start nicht möglich: " + e.message)) : ton.pause();
+
+function zeigeLauf() {
+  const laenge = ton.duration || player.kapitel[player.nr]?.sekunden || 0, jetzt = player.start || ton.currentTime || 0;
+  const danach = player.kapitel.slice(player.nr + 1).reduce((a, k) => a + k.sekunden, 0);
+  const rest = Math.round((danach + Math.max(0, laenge - jetzt)) / Number($("p-tempo").value) / 60);
+  $("p-lauf").max = String(Math.floor(laenge));
+  $("p-lauf").value = String(Math.floor(jetzt));
+  $("p-lauf").setAttribute("aria-valuetext", `${uhrzeit(jetzt)} von ${uhrzeit(laenge)}`);
+  $("p-jetzt").textContent = uhrzeit(jetzt);
+  $("p-laenge").textContent = uhrzeit(laenge);
+  $("p-rest").textContent = `Noch ${Math.floor(rest / 60)} Std. ${rest % 60} Min. bei ${$("p-tempo").selectedOptions[0].textContent}`;
+}
+
+function zeigeGross(an) {
+  $("player").classList.toggle("gross", an);
+  document.body.classList.toggle("player-gross", an);
+  $("p-auf").setAttribute("aria-expanded", String(an));
+  $("p-auf").setAttribute("aria-label", an ? "Player verkleinern" : "Player vergrößern");
+}
+
+async function setzeLesezeichen() {
+  const t = player.titel, notiz = st(t).notiz;
+  const zeile = `Lesezeichen: Kapitel ${player.nr + 1}, ${uhrzeit(ton.currentTime)} · ${player.kapitel[player.nr].titel}`;
+  if (await speichere(t, {notiz: notiz ? `${notiz}\n${zeile}` : zeile})) melde("Lesezeichen steht in deinen Notizen.");
+}
+
+/** Laedt alle Kapitel ins Geraet. Abbruch ist harmlos: vorhandene Kapitel werden beim naechsten Mal uebersprungen. */
+async function ladeAufsGeraet(t, zeige) {
+  try {
+    await navigator.storage?.persist?.();
+    const kapitel = await kapitelVon(t), speicher = await caches.open(SPEICHER);
+    let bytes = 0;
+    for (const [i, k] of kapitel.entries()) {
+      zeige(`Lädt ${i + 1} von ${kapitel.length}`);
+      let antwort = await speicher.match(k.url);
+      if (!antwort) {
+        const r = await fetch(k.url);
+        if (!r.ok) throw new Error(`Kapitel ${i + 1}: ${r.status}`);
+        await speicher.put(k.url, r);
+        antwort = await speicher.match(k.url);
+      }
+      bytes += (await antwort.blob()).size;
+    }
+    await speichere(t, {geladen: 1, bytes});
+    melde(`„${t.titel}“ ist geladen und läuft jetzt ohne Internet.`);
+    return true;
+  } catch (e) {
+    melde(`Laden unterbrochen: ${e.message}. Beim nächsten Versuch geht es dort weiter.`);
+    return false;
+  }
+}
+
+async function entferneVomGeraet(t) {
+  const speicher = await caches.open(SPEICHER);
+  for (const k of await kapitelVon(t)) await speicher.delete(k.url);
+  return speichere(t, {geladen: 0, bytes: null});
+}
+
+ton.addEventListener("loadedmetadata", () => {
+  if (player.start && player.start < ton.duration) ton.currentTime = player.start;
+  player.start = 0;
+  zeigeLauf();
+});
+ton.addEventListener("timeupdate", () => {
+  zeigeLauf();
+  if (player.schlafBis && Date.now() >= player.schlafBis) { stelleSchlaf("0"); ton.pause(); }
+  if (!ton.paused && Date.now() - player.gesichert > SICHERN_ALLE_MS) sichereHoerstand();
+});
+for (const art of ["play", "pause"]) ton.addEventListener(art, () => {
+  $("p-start").textContent = ton.paused ? "▶" : "❚❚";
+  $("p-start").setAttribute("aria-label", ton.paused ? "Abspielen" : "Pause");
+});
+ton.addEventListener("pause", () => { if (!ton.ended) sichereHoerstand(); });
+ton.addEventListener("ended", async () => {
+  if (!player.kapitel[player.nr + 1]) { sichereHoerstand(); melde("Ende des Hörbuchs. „Gehört“ setzt du selbst im Titel."); return; }
+  const schlafen = player.schlafKapitel;
+  if (schlafen) stelleSchlaf("0");
+  await ladeKapitel(player.nr + 1, 0, !schlafen);
+  sichereHoerstand();
+});
+ton.addEventListener("error", () => { if (ton.src) melde("Dieses Kapitel lässt sich gerade nicht laden. Internet prüfen oder später noch einmal."); });
+
+function stelleSchlaf(wert) {
+  $("p-schlaf").value = wert;
+  player.schlafKapitel = wert === "kapitel";
+  player.schlafBis = Number(wert) ? Date.now() + Number(wert) * 60000 : 0;
+}
+$("p-schlaf").addEventListener("change", e => stelleSchlaf(e.target.value));
+$("p-auf").addEventListener("click", () => zeigeGross(!$("player").classList.contains("gross")));
+$("player").addEventListener("keydown", e => { if (e.key === "Escape") zeigeGross(false); });
+$("p-start").addEventListener("click", spieleOderPausiere);
+$("p-lauf").addEventListener("input", e => { ton.currentTime = Number(e.target.value); });
+$("p-kapitel").addEventListener("change", e => ladeKapitel(Number(e.target.value)));
+$("p-kap-zurueck").addEventListener("click", () => wechsle(-1));
+$("p-kap-vor").addEventListener("click", () => wechsle(1));
+$("p-zurueck").addEventListener("click", () => springe(-30));
+$("p-vor").addEventListener("click", () => springe(30));
+$("p-marke").addEventListener("click", setzeLesezeichen);
+$("p-tempo").value = localStorage.getItem("p-tempo") || "1";
+$("p-tempo").addEventListener("change", e => { localStorage.setItem("p-tempo", e.target.value); ton.playbackRate = ton.defaultPlaybackRate = Number(e.target.value); zeigeLauf(); });
+window.addEventListener("pagehide", () => sichereHoerstand(true));
+if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: () => ton.play(), pause: () => ton.pause(), seekbackward: () => springe(-30),
+  seekforward: () => springe(30), previoustrack: () => wechsle(-1), nexttrack: () => wechsle(1), seekto: e => { ton.currentTime = e.seekTime; }}))
+  try { navigator.mediaSession.setActionHandler(taste, tun); } catch { /* Taste auf diesem Geraet nicht vorhanden */ }

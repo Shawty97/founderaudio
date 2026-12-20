@@ -1,0 +1,64 @@
+"use strict";
+// Ersetzt den Mac-Server in der eigenstaendigen App: Der persoenliche Stand liegt nur auf diesem Geraet.
+const LOKAL_STAND = "founderaudio-stand";
+const LOKAL_PRUEFUNG = {
+  merkliste: v => v === 0 || v === 1, besitz: v => v === 0 || v === 1, geladen: v => v === 0 || v === 1,
+  gehoert: v => ["offen", "laeuft", "fertig"].includes(v), notiz: v => typeof v === "string" && v.length <= 20000,
+  geaendert: v => typeof v === "string" && !Number.isNaN(Date.parse(v)),
+  ...Object.fromEntries(["naechstes", "bytes", "kapitel", "sekunde"].map(f => [f, v => v === null || (Number.isSafeInteger(v) && v >= 0)])),
+};
+const lokalLies = () => JSON.parse(localStorage.getItem(LOKAL_STAND) || "{}");
+const lokalSchreibe = s => localStorage.setItem(LOKAL_STAND, JSON.stringify(s));
+
+function lokalPruefe(werte) {
+  if (!werte || typeof werte !== "object" || !Object.keys(werte).length) throw new Error("Unbekannte oder fehlende Felder");
+  for (const [k, v] of Object.entries(werte)) if (!Object.hasOwn(LOKAL_PRUEFUNG, k) || !LOKAL_PRUEFUNG[k](v)) throw new Error(`Ungültiger Wert für ${k}`);
+  return werte;
+}
+
+async function lokalDatei(pfad) {
+  const r = await fetch(pfad);
+  if (!r.ok) throw new Error("Datei nicht erreichbar, bitte Internet prüfen");
+  return r.json();
+}
+
+/** Fuehrt eine Sicherung zusammen, je Buch gewinnt der neuere Eintrag. Geladene Dateien wandern nicht mit. */
+function lokalEinlesen(daten) {
+  if (daten?.format !== "founderaudio-stand-1" || !daten.stand || typeof daten.stand !== "object") throw new Error("Keine FounderAudio-Sicherung");
+  const vorher = lokalLies();
+  const neu = Object.fromEntries(Object.entries(daten.stand).filter(([id, e]) => {
+    lokalPruefe(e);
+    if (!e.geaendert) throw new Error(`Zeitangabe fehlt: ${id}`);
+    return !vorher[id] || Date.parse(e.geaendert) > Date.parse(vorher[id].geaendert);
+  }).map(([id, e]) => [id, {...e, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}]));
+  lokalSchreibe({...vorher, ...neu});
+  return {uebernommen: Object.keys(neu).length, unveraendert: Object.keys(daten.stand).length - Object.keys(neu).length};
+}
+
+async function lokal(pfad, {method = "GET", body} = {}) {
+  if (pfad === "/api/daten") return {katalog: await lokalDatei("daten.json"), stand: lokalLies()};
+  if (pfad.startsWith("/api/kapitel/")) {
+    const id = decodeURIComponent(pfad.slice("/api/kapitel/".length));
+    return lokalDatei(`kapitel/${katalog.find(t => t.id === id).hoeren.librivox}.json`);
+  }
+  if (pfad.startsWith("/api/stand/") && method === "PUT") {
+    const id = decodeURIComponent(pfad.slice("/api/stand/".length)), alles = lokalLies();
+    const neu = {...LEER, ...alles[id], ...lokalPruefe(JSON.parse(body)), geaendert: new Date().toISOString()};
+    lokalSchreibe({...alles, [id]: neu});
+    return neu;
+  }
+  if (pfad === "/api/sicherung") return method === "POST" ? lokalEinlesen(JSON.parse(body))
+    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), stand: lokalLies()};
+  throw new Error("Nicht gefunden");
+}
+
+document.addEventListener("click", async e => {
+  if (!e.target.closest?.('a[href="/api/sicherung"]')) return;
+  e.preventDefault();
+  const datei = new File([JSON.stringify(await lokal("/api/sicherung"))], `FounderAudio-Sicherung-${new Date().toISOString().slice(0, 10)}.json`, {type: "application/json"});
+  if (navigator.canShare?.({files: [datei]})) return navigator.share({files: [datei]}).catch(() => {});
+  const url = URL.createObjectURL(datei);
+  Object.assign(document.createElement("a"), {href: url, download: datei.name}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
