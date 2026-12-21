@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const ANSICHTEN = {beste: "Die 300 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", notizen: "Notizen"};
+const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", notizen: "Notizen"};
 const EIGENSTAENDIG = typeof lokal === "function"; // App ohne Mac, siehe lokal.js
 if (EIGENSTAENDIG) { delete ANSICHTEN.alle; ANSICHTEN.besitz = "Geladen"; }
 const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null, gehoert: "offen", notiz: "", kapitel: null, sekunde: null};
@@ -194,7 +194,7 @@ function zeichne() {
   $("nachweis").hidden = ansicht !== "alle";
   $("sprache").hidden = EIGENSTAENDIG || ["beste", "gratis"].includes(ansicht);
   $("anzahl").textContent = ansicht === "naechstes"
-    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 300 besten“. Tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
+    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
     : ansicht === "alle" ? `${zahl(liste.length)} Titel, die es nicht legal gratis gibt. Nur als Wunschliste.`
     : ansicht === "beste" ? `${zahl(liste.length)} Klassiker als ganze Hörbücher, Englisch, kostenlos. Auswahl von Claude, kein offizielles Ranking.`
     : ansicht === "gratis" ? `${zahl(liste.length)} ganze Sachhörbücher, Englisch, kostenlos. Tippe auf „Hören“.`
