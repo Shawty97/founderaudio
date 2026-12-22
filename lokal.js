@@ -16,10 +16,13 @@ function lokalPruefe(werte) {
   return werte;
 }
 
-async function lokalDatei(pfad) {
-  const r = await fetch(pfad);
-  if (!r.ok) throw new Error("Datei nicht erreichbar, bitte Internet prüfen");
-  return r.json();
+/** Ein kurzer Netzaussetzer soll die App nicht leer lassen: bis zu drei Versuche. */
+async function lokalDatei(pfad, versuche = 3) {
+  const r = await fetch(pfad).catch(() => null);
+  if (r?.ok) return r.json();
+  if (versuche < 2) throw new Error("Datei nicht erreichbar, bitte Internet prüfen");
+  await new Promise(weiter => setTimeout(weiter, 800));
+  return lokalDatei(pfad, versuche - 1);
 }
 
 /** Fuehrt eine Sicherung zusammen, je Buch gewinnt der neuere Eintrag. Geladene Dateien wandern nicht mit. */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>FounderAudio</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://archive.org https://*.archive.org; img-src 'self' https://archive.org https://*.archive.org; media-src blob: https://archive.org https://*.archive.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FounderAudio">
-<meta name="theme-color" content="#111714">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0c1412">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -19,14 +20,27 @@
 <link rel="preconnect" href="https://archive.org">
 </head>
 <body>
-<header>
-  <h1>FounderAudio</h1>
-  <nav id="ansichten" aria-label="Ansicht"></nav>
-</header>
+<svg hidden><symbol id="i-start" viewBox="0 0 24 24"><path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/></symbol><symbol id="i-suche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol><symbol id="i-funke" viewBox="0 0 24 24"><path d="M12 3.5c.7 4.6 3.4 7.3 8 8-4.600.7-7.300 3.4-8 8-.7-4.6-3.4-7.3-8-8 4.6-.7 7.3-3.400 8-8z"/></symbol><symbol id="i-bibliothek" viewBox="0 0 24 24"><path d="M5 4.500v15M9.500 4.500v15M13.500 5.200l5 14.200"/></symbol><symbol id="i-spiel" viewBox="0 0 24 24"><path class="voll" d="M8 5.200v13.600a.8.8 0 0 0 1.200.7l11-6.800a.8.8 0 0 0 0-1.400l-11-6.800a.8.8 0 0 0-1.200.7z"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path class="voll" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></symbol><symbol id="i-vor" viewBox="0 0 24 24"><path class="voll" d="M5 6.200v11.600c0 .6.700.9 1.200.6L15 12.600V18h2.500V6H15v5.400L6.200 5.600C5.700 5.300 5 5.600 5 6.200z"/></symbol><symbol id="i-zurueck" viewBox="0 0 24 24"><path class="voll" d="M19 6.200v11.600c0 .6-.7.9-1.200.6L9 12.600V18H6.500V6H9v5.400l8.8-5.800c.5-.3 1.200 0 1.200.6z"/></symbol><symbol id="i-rueck30" viewBox="0 0 24 24"><path d="M5.500 8.500A8 8 0 1 1 4 13"/><path d="M5 4v4.800h4.800"/><text x="12" y="16">30</text></symbol><symbol id="i-vor30" viewBox="0 0 24 24"><path d="M18.500 8.500A8 8 0 1 0 20 13"/><path d="M19 4v4.800h-4.800"/><text x="12" y="16">30</text></symbol><symbol id="i-laden" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 19.500h14"/></symbol><symbol id="i-merken" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.800L7 20z"/></symbol><symbol id="i-reihe" viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7M18 13v7M14.500 16.500h7"/></symbol><symbol id="i-zu" viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></symbol><symbol id="i-hoch" viewBox="0 0 24 24"><path d="M12 19V5.500M6.500 11 12 5.500 17.500 11"/></symbol><symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 16.500v-4l2-5.500h12l2 5.500v4zM4 12.500h16M6.500 16.500v2M17.500 16.500v2"/></symbol></svg>
 <main>
-  <section id="weiter" hidden aria-label="Weiterhören"></section>
-  <section id="filter" aria-label="Suche und Filter">
-    <input id="suche" type="search" placeholder="Titel, Autor oder Frage suchen" aria-label="Suche">
+  <section id="s-start">
+    <h1>FounderAudio</h1>
+    <div id="weiter"></div>
+    <div id="regale"></div>
+  </section>
+  <section id="s-berater" hidden>
+    <h1>Was willst du hören?</h1>
+    <form id="b-form">
+      <input id="b-frage" type="search" enterkeyhint="search" autocomplete="off" placeholder="Thema, Länge oder ein Lieblingsbuch" aria-label="Dein Wunsch">
+      <button type="submit" class="hoeren" aria-label="Vorschläge zeigen"><svg class="symbol" aria-hidden="true"><use href="#i-funke"/></svg></button>
+    </form>
+    <div id="b-beispiele"></div>
+    <div id="b-antwort" aria-live="polite"></div>
+  </section>
+  <section id="s-listen" hidden>
+    <h1 id="listentitel"></h1>
+    <nav id="ansichten" aria-label="Ansicht"></nav>
+    <div id="filter">
+      <input id="suche" type="search" placeholder="Titel, Autor oder Frage suchen" aria-label="Suche">
     <select id="kategorie" aria-label="Kategorie"><option value="">Alle Kategorien</option></select>
     <select id="nachweis" aria-label="Hörbuch-Nachweis">
       <option value="belegt">Hörbuch belegt</option>
@@ -46,8 +60,8 @@
       <option value="kurz">Kürzeste zuerst</option>
       <option value="neu">Neueste zuerst</option>
     </select>
-  </section>
-  <p id="anzahl" role="status"></p>
+    </div>
+    <p id="anzahl" role="status"></p>
   <section id="plan" hidden aria-label="Hörplan">
     <label>Pro Tag
       <select id="minuten"><option value="30">30 Minuten</option><option value="60">1 Stunde</option><option value="90">1,5 Stunden</option><option value="120">2 Stunden</option></select>
@@ -63,18 +77,20 @@
     </label>
     <p id="speichertext"></p>
   </section>
-  <ol id="liste"></ol>
-  <button id="mehr" type="button" hidden>Mehr anzeigen</button>
+    <ol id="liste" class="buecher"></ol>
+    <button id="mehr" type="button" class="breit" hidden>Mehr anzeigen</button>
+    <footer>
+      <a id="iphone" hidden>Privater Link fürs iPhone</a>
+      <a href="/api/sicherung" download>Sicherung speichern</a>
+      <label class="datei">Sicherung einlesen<input id="einlesen" type="file" accept="application/json,.json"></label>
+    </footer>
+  </section>
 </main>
-<footer>
-  <a id="iphone" hidden>Privater Link fürs iPhone</a>
-  <a href="/api/sicherung" download>Sicherung speichern</a>
-  <label class="datei">Sicherung einlesen<input id="einlesen" type="file" accept="application/json,.json"></label>
-</footer>
 <dialog id="detail" aria-labelledby="d-titel"></dialog>
 <section id="player" hidden aria-label="Player">
   <audio id="ton" preload="auto"></audio>
-  <button id="p-auf" type="button" aria-expanded="false" aria-label="Player vergrößern"><span aria-hidden="true"></span></button>
+  <img id="p-hinter" alt="">
+  <button id="p-auf" type="button" aria-expanded="false" aria-label="Player vergrößern"><svg class="symbol" aria-hidden="true"><use href="#i-zu"/></svg></button>
   <img id="p-cover" alt="">
   <div id="p-text"><strong id="p-titel"></strong><span id="p-autor"></span><span id="p-kaptext"></span></div>
   <div id="p-zeit">
@@ -82,22 +98,31 @@
     <div><span id="p-jetzt"></span><span id="p-rest"></span><span id="p-laenge"></span></div>
   </div>
   <div id="p-tasten">
-    <button id="p-kap-zurueck" type="button" aria-label="Voriges Kapitel">⏮&#xFE0E;</button>
-    <button id="p-zurueck" type="button" aria-label="30 Sekunden zurück">−30</button>
-    <button id="p-start" type="button" class="hoeren" aria-label="Abspielen">▶</button>
-    <button id="p-vor" type="button" aria-label="30 Sekunden vor">+30</button>
-    <button id="p-kap-vor" type="button" aria-label="Nächstes Kapitel">⏭&#xFE0E;</button>
+    <button id="p-kap-zurueck" type="button" aria-label="Voriges Kapitel"><svg class="symbol" aria-hidden="true"><use href="#i-zurueck"/></svg></button>
+    <button id="p-zurueck" type="button" aria-label="30 Sekunden zurück"><svg class="symbol" aria-hidden="true"><use href="#i-rueck30"/></svg></button>
+    <button id="p-start" type="button" class="hoeren" aria-label="Abspielen"><svg class="symbol" aria-hidden="true"><use href="#i-spiel"/></svg><svg class="symbol" aria-hidden="true"><use href="#i-pause"/></svg></button>
+    <button id="p-vor" type="button" aria-label="30 Sekunden vor"><svg class="symbol" aria-hidden="true"><use href="#i-vor30"/></svg></button>
+    <button id="p-kap-vor" type="button" aria-label="Nächstes Kapitel"><svg class="symbol" aria-hidden="true"><use href="#i-vor"/></svg></button>
   </div>
   <div id="p-mehr">
-    <label>Tempo<select id="p-tempo"><option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option><option value="2.5">2,5×</option><option value="3">3×</option></select></label>
+    <label>Tempo<select id="p-tempo"><option value="0.75">0,75×</option><option value="0.8">0,8×</option><option value="0.85">0,85×</option><option value="0.9">0,9×</option><option value="0.95">0,95×</option><option value="1">1×</option><option value="1.05">1,05×</option><option value="1.1">1,1×</option><option value="1.15">1,15×</option><option value="1.2">1,2×</option><option value="1.25">1,25×</option><option value="1.3">1,3×</option><option value="1.35">1,35×</option><option value="1.4">1,4×</option><option value="1.45">1,45×</option><option value="1.5">1,5×</option><option value="1.55">1,55×</option><option value="1.6">1,6×</option><option value="1.65">1,65×</option><option value="1.7">1,7×</option><option value="1.75">1,75×</option><option value="1.8">1,8×</option><option value="1.85">1,85×</option><option value="1.9">1,9×</option><option value="1.95">1,95×</option><option value="2">2×</option><option value="2.05">2,05×</option><option value="2.1">2,1×</option><option value="2.15">2,15×</option><option value="2.2">2,2×</option><option value="2.25">2,25×</option><option value="2.3">2,3×</option><option value="2.35">2,35×</option><option value="2.4">2,4×</option><option value="2.45">2,45×</option><option value="2.5">2,5×</option><option value="2.55">2,55×</option><option value="2.6">2,6×</option><option value="2.65">2,65×</option><option value="2.7">2,7×</option><option value="2.75">2,75×</option><option value="2.8">2,8×</option><option value="2.85">2,85×</option><option value="2.9">2,9×</option><option value="2.95">2,95×</option><option value="3">3×</option></select></label>
     <label>Schlafen<select id="p-schlaf"><option value="0">Aus</option><option value="15">15 Min.</option><option value="30">30 Min.</option><option value="45">45 Min.</option><option value="60">60 Min.</option><option value="kapitel">Kapitelende</option></select></label>
-    <label>Kapitel<select id="p-kapitel"></select></label>
-    <button id="p-marke" type="button">Lesezeichen</button>
+    <label id="p-kapwahl">Kapitel<select id="p-kapitel"></select></label>
+    <button id="p-marke" type="button"><svg class="symbol" aria-hidden="true"><use href="#i-merken"/></svg>Lesezeichen</button>
+    <button id="p-auto" type="button" aria-pressed="false"><svg class="symbol" aria-hidden="true"><use href="#i-auto"/></svg>Große Tasten</button>
+    <div id="p-ki"></div>
   </div>
 </section>
+<nav id="leiste" aria-label="Bereiche">
+  <button type="button" data-seite="start"><svg class="symbol" aria-hidden="true"><use href="#i-start"/></svg>Start</button>
+  <button type="button" data-seite="suche"><svg class="symbol" aria-hidden="true"><use href="#i-suche"/></svg>Entdecken</button>
+  <button type="button" data-seite="berater"><svg class="symbol" aria-hidden="true"><use href="#i-funke"/></svg>Berater</button>
+  <button type="button" data-seite="bibliothek"><svg class="symbol" aria-hidden="true"><use href="#i-bibliothek"/></svg>Bibliothek</button>
+</nav>
 <p id="meldung" role="alert" hidden></p>
 <script src="lokal.js"></script>
 <script src="app.js"></script>
+<script src="berater.js"></script>
 <script src="player.js"></script>
 </body>
 </html>

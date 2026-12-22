@@ -7,12 +7,15 @@ const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null,
 const SCHRITT = 100;
 const MB_JE_STUNDE_JE_KBIT = 0.45; // 1 kbit/s * 3600 s / 8 / 1000
 const GLAETTUNG = 250;
-let katalog = [], stand = {}, ansicht = "beste", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
+const BEREICHE = {suche: ["beste", "gratis", "alle"], bibliothek: ["naechstes", "merkliste", "besitz", "notizen"]};
+const REGALE = {U: "Unternehmen aufbauen", G: "Geld und Vermögen", C: "Betrüger und Verbrechen", D: "Disziplin und Gewohnheiten", S: "Strategie", A: "Echte Abenteuer",
+  V: "Reden und überzeugen", T: "Erfinder und Technik", R: "Innere Ruhe", F: "Führung", I: "Starke Frauen", N: "Natur und Wissenschaft"};
+let seite = "start", katalog = [], stand = {}, ansicht = "beste", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
 
 const st = t => ({...LEER, ...stand[t.id]});
 const datum = iso => iso.split("-").reverse().join(".");
 const dauer = t => { const m = t.audible?.minuten ?? Math.round(t.stunden * 60); return `${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
-const archivBild = t => "https://archive.org/services/img/" + t.hoeren.archiv.split("/").pop();
+const archivBild = (t, prozent = 200) => t.hoeren.cover || `https://archive.org/services/img/${t.hoeren.archiv.split("/").pop()}/full/pct:${prozent}/0/default.jpg`; // 100 % sind nur 180 Punkte
 const zahl = (n, stellen = 0) => n.toLocaleString("de-DE", {maximumFractionDigits: stellen});
 
 function el(tag, eig = {}, ...kinder) {
@@ -25,6 +28,15 @@ function el(tag, eig = {}, ...kinder) {
   }
   e.append(...kinder.filter(k => k != null && k !== false));
   return e;
+}
+
+function symbol(name) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+  s.setAttribute("class", "symbol");
+  s.setAttribute("aria-hidden", "true");
+  u.setAttribute("href", "#i-" + name);
+  s.append(u);
+  return s;
 }
 
 function melde(text) {
@@ -100,32 +112,19 @@ function sterne(t) {
   return b && `${zahl(b.sterne, 2)} Sterne, ${zahl(b.stimmen)} Stimmen bei Audible${b.stimmen < 100 ? " (wenige Stimmen)" : ""}`;
 }
 
-function cover(t) {
-  const url = t.ausgaben[0]?.cover || (t.hoeren && archivBild(t));
+function cover(t, prozent) {
+  const url = t.ausgaben[0]?.cover || (t.hoeren && archivBild(t, prozent));
   return url ? el("img", {className: "cover", src: url.replace("100x100", "200x200"), alt: "", loading: "lazy"}) : el("span", {className: "cover"});
 }
 
-function schalter(t, feld, text) {
-  const an = !!st(t)[feld];
-  return el("button", {type: "button", "aria-pressed": String(an), "aria-label": `${text}: ${t.titel}`,
-    onclick: () => speichere(t, {[feld]: an ? 0 : 1})}, text);
-}
-
 const hinten = () => Math.max(0, ...reihe().map(t => st(t).naechstes)) + 1;
-const hoerKnopf = t => t.hoeren && el("button", {type: "button", className: "hoeren", "aria-label": `Hören: ${t.titel}`, onclick: () => hoere(t)},
-  st(t).kapitel != null ? `Weiter ab Kapitel ${st(t).kapitel + 1}` : "Hören");
-
-function reiheKnopf(t) {
-  const an = st(t).naechstes != null;
-  return el("button", {type: "button", "aria-pressed": String(an), "aria-label": `Als Nächstes: ${t.titel}`,
-    onclick: () => speichere(t, {naechstes: an ? null : hinten()})}, "Als Nächstes");
-}
+const hoerKnopf = t => t.hoeren && el("button", {type: "button", className: "rund", "aria-label": `Hören: ${t.titel}`, onclick: () => hoere(t)}, symbol("spiel"));
 
 function hochKnopf(t, vor) {
-  return el("button", {type: "button", "aria-label": `${t.titel} nach oben`, onclick: async () => {
+  return el("button", {type: "button", className: "rund still", "aria-label": `${t.titel} nach oben`, onclick: async () => {
     const [a, b] = [st(t).naechstes, st(vor).naechstes];
     if (await speichere(t, {naechstes: b})) await speichere(vor, {naechstes: a});
-  }}, "Nach oben");
+  }}, symbol("hoch"));
 }
 
 /** Fertigdatum je Titel der Reihe. Gehoerte Titel und Titel ohne Laenge zaehlen nicht mit. */
@@ -140,40 +139,74 @@ function hoerplan(liste) {
   }));
 }
 
-function zeile(t, i, liste, plan) {
+const laenge = t => t.stunden && (t.stunden_echt ? dauer(t) : `ca. ${zahl(t.stunden)} Std.`);
+
+/** Eine Buchzeile. grund erklaert, warum der Berater sie zeigt; extra ist ein zusaetzlicher Knopf. */
+function zeile(t, grund, extra) {
   const s = st(t);
-  const angaben = [t.kategorie, t.stunden && (t.stunden_echt ? dauer(t) : `ca. ${zahl(t.stunden)} Std. (geschätzt)`), t.jahr,
-    s.besitz && "im Besitz", s.geladen && "geladen", s.gehoert === "laeuft" && "läuft", s.gehoert === "fertig" && "gehört"].filter(Boolean);
-  return el("li", {}, cover(t),
-    el("div", {},
-      el("button", {type: "button", className: "titel", onclick: () => oeffne(t)}, t.titel),
-      el("div", {}, t.autor),
-      (t.hoeren?.warum || t.frage) && el("p", {className: "frage"}, t.hoeren?.warum || t.frage),
-      el("div", {className: "leise"}, angaben.join(" · ")),
-      sterne(t) && el("div", {className: "leise"}, sterne(t)),
-      hoererText(t) && el("div", {className: "leise"}, hoererText(t)),
-      t.deutsch?.length > 0 && el("div", {className: "leise"}, "Auch auf Deutsch"),
-      ansicht === "naechstes" && plan.has(t.id) && el("div", {className: "leise"}, `Fertig etwa am ${plan.get(t.id)}`),
-      ansicht === "notizen" && el("p", {className: "notiztext"}, st(t).notiz),
-      t.hoerbuch !== "belegt" && !t.hoeren && el("div", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt")),
-    el("div", {className: "knoepfe"}, hoerKnopf(t), ansicht === "naechstes" && s.naechstes != null && i > 0 && hochKnopf(t, liste[i - 1]),
-      reiheKnopf(t), schalter(t, "merkliste", "Merken")));
+  const angaben = [laenge(t), t.hoeren?.bewertung && `★ ${zahl(t.hoeren.bewertung.sterne, 1)} (${zahl(t.hoeren.bewertung.stimmen)})`, s.geladen && "geladen",
+    s.gehoert === "fertig" ? "gehört" : s.kapitel != null && `bei Kapitel ${s.kapitel + 1}`].filter(Boolean);
+  return el("li", {},
+    el("button", {type: "button", className: "buch", onclick: () => oeffne(t)}, cover(t, 100),
+      el("span", {}, el("strong", {}, t.titel), el("span", {}, t.autor),
+        (t.hoeren?.warum || t.frage) && el("span", {className: "warum"}, t.hoeren?.warum || t.frage),
+        grund && el("span", {className: "grund"}, grund),
+        el("small", {}, angaben.join(" · ")),
+        t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
+    extra, hoerKnopf(t));
 }
 
 /** Zuletzt gehoerte Buecher mit einem Tipp fortsetzen. */
 const angefangen = () => katalog.filter(t => t.hoeren && st(t).kapitel != null && st(t).gehoert !== "fertig")
   .sort((a, b) => Date.parse(st(b).geaendert) - Date.parse(st(a).geaendert));
 
+/** Anteil des Buchs, der schon gehoert ist, nach Kapiteln geschaetzt. */
+const anteil = t => Math.min(1, (st(t).kapitel || 0) / (t.hoeren.kapitel || 1));
+
+const kachel = (t, tun = () => oeffne(t), text = t.autor) => el("button", {type: "button", className: "kachel", onclick: tun}, cover(t), el("strong", {}, t.titel), el("small", {}, text));
+const regal = (titel, buecher, alle) => el("section", {className: "regal"},
+  el("div", {}, el("h2", {}, titel), alle && el("button", {type: "button", "aria-label": `Alle: ${titel}`, onclick: alle}, "Alle")), el("div", {className: "reihe"}, ...buecher));
+
 function zeichneWeiter() {
-  const offen = angefangen().slice(0, 5);
-  $("weiter").hidden = ansicht !== "beste" || !offen.length;
-  $("weiter").replaceChildren(el("h2", {}, "Weiterhören"), el("div", {}, ...offen.map(t =>
-    el("button", {type: "button", "aria-label": `Weiterhören: ${t.titel}`, onclick: () => hoere(t)}, el("img", {src: archivBild(t), alt: "", loading: "lazy"}),
-      el("span", {}, t.titel), el("small", {}, `Kapitel ${st(t).kapitel + 1} von ${t.hoeren.kapitel}`)))));
+  const offen = angefangen(), t = offen[0] || katalog.find(x => x.hoeren?.platz === 1);
+  if (!t) return $("weiter").replaceChildren();
+  $("weiter").replaceChildren(
+    el("div", {id: "buehne"}, el("img", {className: "hinter", src: archivBild(t), alt: ""}),
+      el("button", {type: "button", className: "buch", "aria-label": `${t.titel} öffnen`, onclick: () => oeffne(t)}, cover(t),
+        el("span", {}, el("strong", {}, t.titel), el("span", {}, t.autor), el("small", {}, offen[0] ? `Kapitel ${st(t).kapitel + 1} von ${t.hoeren.kapitel}` : t.hoeren.warum))),
+      offen[0] && el("progress", {max: 1, value: anteil(t), "aria-label": "Fortschritt"}),
+      el("button", {type: "button", className: "hoeren", onclick: () => hoere(t)}, symbol("spiel"), offen[0] ? "Weiterhören" : "Hören")));
+  if (offen.length > 1) $("weiter").append(regal("Auch angefangen", offen.slice(1, 9).map(x => kachel(x, () => hoere(x), `Kapitel ${st(x).kapitel + 1} von ${x.hoeren.kapitel}`))));
 }
 
+/** Regale der Startseite. Jedes Buch steht nur einmal da; neu gebaut wird nur bei neuem Inhalt, sonst spraenge das Blaettern zurueck. */
+function zeichneRegale() {
+  const zuletzt = angefangen()[0], weg = new Set(angefangen().map(t => t.id));
+  const nimm = liste => { const n = liste.filter(t => !weg.has(t.id)).slice(0, 12); n.forEach(t => weg.add(t.id)); return n; };
+  const beste = katalog.filter(t => t.hoeren?.platz && st(t).gehoert !== "fertig").sort((a, b) => a.hoeren.platz - b.hoeren.platz);
+  const frage = text => () => { $("b-frage").value = text; geheZu("berater"); zeichneBerater(true); };
+  const inhalt = [
+    zuletzt && [`Weil du „${zuletzt.titel.split(":")[0]}“ hörst`, nimm(aehnliche(zuletzt, 20))],
+    ["An einem Abend gehört", nimm(beste.filter(t => t.stunden <= 3)), frage("höchstens 3 Stunden")],
+    ...Object.entries(REGALE).map(([k, titel]) => [titel, nimm(beste.filter(t => themenVon(t).slice(0, 2).includes(k))), frage(THEMEN[k][0])]),
+  ].filter(r => r && r[1].length > 2);
+  const schluessel = JSON.stringify(inhalt.map(([titel, b]) => [titel, b.map(t => t.id)]));
+  if (schluessel === zeichneRegale.stand) return;
+  zeichneRegale.stand = schluessel;
+  $("regale").replaceChildren(...inhalt.map(([titel, b, alle]) => regal(titel, b.map(t => kachel(t)), alle)));
+}
+
+function geheZu(ziel) {
+  if (seite === ziel) return window.scrollTo({top: 0, behavior: "smooth"});
+  seite = ziel;
+  if (BEREICHE[seite]) { ansicht = BEREICHE[seite].includes(ansicht) ? ansicht : BEREICHE[seite][0]; sichtbar = SCHRITT; }
+  zeichne();
+  window.scrollTo(0, 0);
+}
+for (const k of document.querySelectorAll("#leiste button")) k.addEventListener("click", () => geheZu(k.dataset.seite));
+
 function geraeteKnopf(t) {
-  const knopf = el("button", {type: "button"}, st(t).geladen ? "Vom Gerät löschen" : `Offline laden (etwa ${zahl(t.stunden * 64 * MB_JE_STUNDE_JE_KBIT)} MB)`);
+  const knopf = el("button", {type: "button"}, symbol("laden"), st(t).geladen ? "Vom Gerät löschen" : `Offline (${zahl(t.stunden * 64 * MB_JE_STUNDE_JE_KBIT)} MB)`);
   knopf.onclick = async () => {
     const drauf = st(t).geladen;
     knopf.disabled = true;
@@ -194,19 +227,23 @@ function speicherbedarf(titel) {
 }
 
 function zeichne() {
-  zeichneWeiter();
-  $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).map(([k, text]) =>
+  for (const [id, an] of [["s-start", seite === "start"], ["s-berater", seite === "berater"], ["s-listen", !!BEREICHE[seite]]]) $(id).hidden = !an;
+  for (const k of document.querySelectorAll("#leiste button")) k.toggleAttribute("aria-current", k.dataset.seite === seite);
+  if (seite === "start") { zeichneWeiter(); return zeichneRegale(); }
+  if (seite === "berater") return zeichneBerater();
+  $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
+  $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
     el("button", {type: "button", "aria-current": k === ansicht ? "page" : null, onclick: () => { ansicht = k; sichtbar = SCHRITT; zeichne(); }}, text)));
   const liste = auswahl(), eigene = reihe().length;
   $("filter").hidden = ansicht === "naechstes";
   $("nachweis").hidden = ansicht !== "alle";
   $("sprache").hidden = EIGENSTAENDIG || ["beste", "gratis"].includes(ansicht);
   $("anzahl").textContent = ansicht === "naechstes"
-    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
+    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
     : ansicht === "alle" ? `${zahl(liste.length)} Titel, die es nicht legal gratis gibt. Nur als Wunschliste.`
     : ansicht === "beste" ? `${zahl(liste.length)} Klassiker als ganze Hörbücher, Englisch, kostenlos. Auswahl von Claude, kein offizielles Ranking.`
-    : ansicht === "gratis" ? `${zahl(liste.length)} ganze Sachhörbücher, Englisch, kostenlos. Tippe auf „Hören“.`
-    : liste.length ? `${liste.length} Titel` : ansicht === "merkliste" ? "Noch nichts gemerkt. Tippe bei einem Titel auf „Merken“."
+    : ansicht === "gratis" ? `${zahl(liste.length)} ganze Sachhörbücher, Englisch, kostenlos.`
+    : liste.length ? `${liste.length} Titel` : ansicht === "merkliste" ? "Noch nichts gemerkt. Öffne ein Buch und tippe auf „Merken“."
     : ansicht === "notizen" ? "Noch keine Notizen. Öffne einen Titel und beantworte die Frage zum Buch."
     : EIGENSTAENDIG ? "Noch nichts geladen. Öffne ein Buch und tippe auf „Offline laden“, am besten im WLAN."
     : "Noch kein Buch. Setze im Titel „Besitze ich“, sobald du die Datei gekauft hast.";
@@ -218,18 +255,19 @@ function zeichne() {
   $("plan").hidden = ansicht !== "naechstes";
   $("plantext").textContent = (plan.size ? `Mit diesem Tempo bist du etwa am ${[...plan.values()].pop()} durch.` : "Alles gehört.")
     + (ohne ? ` ${ohne} Titel ohne Längenangabe nicht eingerechnet.` : "");
-  $("liste").replaceChildren(...liste.slice(0, sichtbar).map((t, i) => zeile(t, i, liste, plan)));
+  $("liste").replaceChildren(...liste.slice(0, sichtbar).map((t, i) => zeile(t, ansicht === "notizen" ? st(t).notiz : ansicht === "naechstes" && plan.has(t.id) ? `Fertig etwa am ${plan.get(t.id)}` : null,
+    ansicht === "naechstes" && st(t).naechstes != null && i > 0 && hochKnopf(t, liste[i - 1]))));
   $("mehr").hidden = liste.length <= sichtbar;
 }
 
 function oeffne(t) {
   const s = st(t), a = t.ausgaben[0], suche = encodeURIComponent(`${t.titel.split(":")[0]} ${t.autor}`);
   const link = (url, text) => el("a", {href: url, target: "_blank", rel: "noopener noreferrer"}, text);
-  const haken = (feld, text) => {
-    const k = el("button", {type: "button", "aria-pressed": String(!!s[feld])}, text);
+  const haken = (feld, text, bild, ein = () => 1, aus = 0) => {
+    const k = el("button", {type: "button", "aria-pressed": String(feld === "naechstes" ? s.naechstes != null : !!s[feld])}, bild && symbol(bild), text);
     k.onclick = async () => {
       const an = k.getAttribute("aria-pressed") === "true";
-      if (await speichere(t, {[feld]: an ? 0 : 1})) k.setAttribute("aria-pressed", String(!an));
+      if (await speichere(t, {[feld]: an ? aus : ein()})) k.setAttribute("aria-pressed", String(!an));
     };
     return k;
   };
@@ -244,13 +282,26 @@ function oeffne(t) {
     + (x.preis > 0 ? ` · ${zahl(x.preis, 2)} ${x.waehrung}` : ""));
   const d = $("detail");
   d.replaceChildren(el("div", {},
-    el("button", {type: "button", className: "schliessen", onclick: async () => { if (await sichere()) d.close(); }}, "Schließen"),
-    el("h2", {id: "d-titel"}, t.titel), el("div", {className: "leise"}, [t.autor, t.kategorie, t.jahr, t.seiten && `${t.seiten} Seiten`].filter(Boolean).join(" · ")),
-    t.hoeren && el("div", {}, el("div", {className: "knoepfe"}, el("button", {type: "button", className: "hoeren", onclick: () => { d.close(); hoere(t); }}, "Ganzes Hörbuch gratis hören"), EIGENSTAENDIG && geraeteKnopf(t)),
-      el("p", {className: "leise"}, `LibriVox, gelesen von Freiwilligen · ${zahl(t.hoeren.stunden, 1)} Std. · ${t.hoeren.kapitel} Kapitel · ${zahl(t.hoeren.abrufe)} Abrufe`
-        + (t.hoeren.uebersetzer ? ` · übersetzt von ${t.hoeren.uebersetzer}` : "")),
-      el("p", {}, link(t.hoeren.archiv, "Dateien zum Mitnehmen (MP3, M4B)"), " · ", link(t.hoeren.url, "LibriVox"))),
-    el("p", {}, t.frage), t.hinweis && el("p", {className: "warn"}, t.hinweis),
+    el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: async () => { if (await sichere()) d.close(); }}, symbol("zu")),
+    el("div", {className: "kopf"}, t.hoeren && el("img", {className: "hinter", src: archivBild(t), alt: ""}), cover(t),
+      el("h2", {id: "d-titel", tabIndex: -1, autofocus: true}, t.titel), el("p", {}, t.autor), el("p", {className: "leise"}, [t.jahr, laenge(t), t.hoeren && `${t.hoeren.kapitel} Kapitel`].filter(Boolean).join(" · ")),
+      hoererText(t) && el("p", {className: "leise"}, hoererText(t))),
+    t.hoeren && el("button", {type: "button", className: "hoeren breit", onclick: () => { d.close(); hoere(t); }}, symbol("spiel"), s.kapitel != null ? `Weiter ab Kapitel ${s.kapitel + 1}` : "Hören"),
+    el("div", {className: "taten"}, haken("naechstes", "Als Nächstes", "reihe", hinten, null), haken("merkliste", "Merken", "merken"), t.hoeren && EIGENSTAENDIG && geraeteKnopf(t)),
+    t.hoeren?.warum && el("p", {className: "worum"}, t.hoeren.warum),
+    themenVon(t) && el("div", {className: "themen"}, ...[...themenVon(t)].map(k => el("button", {type: "button", onclick: async () => {
+      if (!await sichere()) return;
+      d.close(); $("b-frage").value = THEMEN[k][0]; geheZu("berater"); zeichneBerater(true);
+    }}, THEMEN[k][0]))),
+    t.hoeren && el("div", {className: "kikasten"}, el("h3", {}, "Mit Claude vertiefen"), el("p", {className: "leise"}, "Öffnet Claude mit einer fertigen Frage. Antworten können Fehler enthalten."),
+      kiLink("Worum geht es?", `Ich überlege, „${t.titel}“ von ${t.autor} zu hören. Nenne mir auf Deutsch die 5 Kernideen, für wen es sich lohnt und was heute überholt ist. Trenne sicheres Wissen von Vermutungen.`),
+      kiLink("Auf mich anwenden", `Ich höre „${t.titel}“ von ${t.autor}. Stelle mir auf Deutsch 3 kurze Fragen zu meiner Lage und leite dann konkrete nächste Schritte aus den Ideen des Buchs ab.`),
+      kiLink("Prüf mein Wissen", `Ich habe „${t.titel}“ von ${t.autor} gehört. Prüfe mich auf Deutsch mit 5 Fragen, immer eine nach der anderen, und erkläre nach jeder Antwort, was stimmt.`)),
+    lesezeichen(t).length > 0 && el("div", {}, el("h3", {}, "Lesezeichen"), el("div", {className: "marken"}, ...lesezeichen(t).map(m =>
+      el("button", {type: "button", onclick: async () => { if (!await sichere()) return; d.close(); springeZu(t, m); }}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${m.zeit}`, el("small", {}, m.name))))),
+    t.hoeren && aehnliche(t, 8).length > 0 && regal("Ähnliche Bücher", aehnliche(t, 8).map(x => kachel(x, async () => { if (await sichere()) { d.close(); setTimeout(() => oeffne(x)); } }))),
+    t.hoeren && el("p", {className: "leise"}, "LibriVox, gelesen von Freiwilligen" + (t.hoeren.uebersetzer ? `, übersetzt von ${t.hoeren.uebersetzer}` : "") + ". ", link(t.hoeren.archiv, "Dateien zum Mitnehmen"), " · ", link(t.hoeren.url, "LibriVox")),
+    !t.hoeren?.warum && el("p", {}, t.frage), t.hinweis && el("p", {className: "warn"}, t.hinweis),
     a?.hoerprobe && el("div", {}, el("h3", {}, "Hörprobe"), el("audio", {controls: true, preload: "none", src: a.hoerprobe})),
     el("h3", {}, "Mein Stand"), el("div", {className: "knoepfe"}, !EIGENSTAENDIG && haken("besitz", "Besitze ich"), !EIGENSTAENDIG && haken("geladen", "Auf Festplatte"), gehoert),
     s.bytes && el("p", {className: "leise"}, `Gemessen: ${zahl(s.bytes / 1e6)} MB`),
@@ -269,6 +320,7 @@ function oeffne(t) {
   d.onclose = () => d.replaceChildren(); // stoppt die Hoerprobe
   if (t.hoeren) kapitelVon(t).catch(() => {}); // Kapitel schon holen, waehrend man liest
   d.showModal();
+  d.scrollTop = 0;
 }
 
 $("einlesen").addEventListener("change", async e => {
@@ -285,7 +337,9 @@ $("einlesen").addEventListener("change", async e => {
 for (const id of ["suche", "kategorie", "nachweis", "sprache", "sortierung", "bitrate"]) $(id).addEventListener("input", () => { sichtbar = SCHRITT; zeichne(); });
 $("mehr").addEventListener("click", () => { sichtbar += SCHRITT; zeichne(); });
 
-rufe("/api/daten").then(d => {
+// Erst loslegen, wenn auch berater.js und player.js da sind; die Buchliste kann schneller sein als sie
+const skripteDa = new Promise(fertig => document.addEventListener("DOMContentLoaded", fertig, {once: true}));
+Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
   ({katalog, stand} = d);
   const bewertet = katalog.filter(t => t.audible);
   mittel = bewertet.reduce((a, t) => a + t.audible.sterne, 0) / (bewertet.length || 1);
@@ -301,8 +355,8 @@ rufe("/api/daten").then(d => {
   const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
   if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen
   if (navigator.standalone === false && !localStorage.getItem("hinweis-weg")) { // nur Safari auf dem iPhone kennt standalone
-    const hinweis = el("p", {className: "hinweis"}, "Als App aufs iPhone: unten auf Teilen tippen, dann „Zum Home-Bildschirm“. ",
+    const hinweis = el("p", {className: "hinweis"}, "Als App aufs iPhone: auf „…“ oder das Teilen-Symbol tippen, dann „Teilen“, „Mehr anzeigen“ und „Zum Home-Bildschirm“. ",
       el("button", {type: "button", onclick: () => { localStorage.setItem("hinweis-weg", "1"); hinweis.remove(); }}, "Ok"));
-    document.querySelector("main").prepend(hinweis);
+    $("weiter").before(hinweis);
   }
-}).catch(e => { $("anzahl").textContent = "Katalog nicht geladen: " + e.message; });
+}).catch(e => { $("weiter").replaceChildren(el("p", {className: "warn"}, "Bücher nicht geladen: " + e.message)); });
