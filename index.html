@@ -30,7 +30,7 @@
   <section id="s-berater" hidden>
     <h1>Was willst du hören?</h1>
     <form id="b-form">
-      <input id="b-frage" type="search" enterkeyhint="search" autocomplete="off" placeholder="Thema, Länge oder ein Lieblingsbuch" aria-label="Dein Wunsch">
+      <input id="b-frage" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Thema, Länge oder ein Lieblingsbuch" aria-label="Dein Wunsch">
       <button type="submit" class="hoeren" aria-label="Vorschläge zeigen"><svg class="symbol" aria-hidden="true"><use href="#i-funke"/></svg></button>
     </form>
     <div id="b-beispiele"></div>
@@ -40,7 +40,7 @@
     <h1 id="listentitel"></h1>
     <nav id="ansichten" aria-label="Ansicht"></nav>
     <div id="filter">
-      <input id="suche" type="search" placeholder="Titel, Autor oder Frage suchen" aria-label="Suche">
+      <input id="suche" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Titel, Autor oder Frage suchen" aria-label="Suche">
     <select id="kategorie" aria-label="Kategorie"><option value="">Alle Kategorien</option></select>
     <select id="nachweis" aria-label="Hörbuch-Nachweis">
       <option value="belegt">Hörbuch belegt</option>

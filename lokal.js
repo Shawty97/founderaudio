@@ -64,4 +64,10 @@ document.addEventListener("click", async e => {
   Object.assign(document.createElement("a"), {href: url, download: datei.name}).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const warDa = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { // neue Version gleich zeigen, aber nie beim Hoeren oder Schreiben stoeren
+    if (warDa && $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea")) location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

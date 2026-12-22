@@ -201,5 +201,6 @@ dialog .links{display:flex;flex-wrap:wrap;gap:14px}
 @media (hover:hover){button:hover,.ki:hover{background-color:var(--linie)}.hoeren:hover,#p-tasten .hoeren:hover{background-color:#f3cb80}.kachel:hover,.buch:hover,#p-auf:hover,#leiste button:hover{background:none}.kachel:hover strong,.buch:hover strong{text-decoration:underline;text-underline-offset:3px}
   #ansichten [aria-current]:hover,.taten [aria-pressed=true]:hover,#p-mehr [aria-pressed=true]:hover{background:var(--text)}}
 @media (min-height:860px){#player.gross{align-content:space-evenly}}
+@media (max-height:859px){.gross #p-cover{width:min(100%,25vh)}#player.gross{gap:11px}}
 @media (max-height:700px){.gross #p-cover{width:min(100%,24vh)}#player.gross{gap:10px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
