@@ -2,11 +2,16 @@
 // Spielt ganze Gratis-Hoerbuecher vom Internet Archive, geladene Buecher aus dem Speicher des Geraets.
 const SICHERN_ALLE_MS = 15000;
 const SPEICHER = "buecher";
-const player = {titel: null, kapitel: [], nr: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafBis: 0, schlafKapitel: false};
+const player = {titel: null, kapitel: [], nr: 0, wahl: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafBis: 0, schlafKapitel: false};
 const ton = $("ton");
 
 const uhrzeit = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60].map(x => String(x).padStart(2, "0")).join(":");
-const kapitelVon = t => rufe("/api/kapitel/" + encodeURIComponent(t.id));
+const kapitelListen = new Map(); // je Buch nur ein Abruf, auch wenn vorgeladen
+const kapitelVon = t => {
+  if (!kapitelListen.has(t.id)) kapitelListen.set(t.id, rufe("/api/kapitel/" + encodeURIComponent(t.id)).catch(e => { kapitelListen.delete(t.id); throw e; }));
+  return kapitelListen.get(t.id);
+};
+let tonFrei = false;
 const gibFrei = q => { if (q?.url.startsWith("blob:")) URL.revokeObjectURL(q.url); };
 
 /** Geladenes Kapitel aus dem Speicher, sonst Streaming. */
@@ -41,6 +46,8 @@ function starte(q, sekunde, spielen) {
     artwork: [{src: archivBild(player.titel)}]});
   zeigeLauf();
   if (spielen) ton.play().catch(e => { if (e.name !== "AbortError") melde("Tippe im Player auf Start."); });
+  // iPhone laedt vor dem Tippen nichts vor; diese Anfrage baut wenigstens die Verbindungen zum Archiv schon auf
+  else if (q.url.startsWith("https:")) fetch(q.url, {method: "HEAD"}).catch(() => {});
   // Naechstes Kapitel schon bereitlegen, damit der Wechsel auch bei gesperrtem Bildschirm ohne Wartezeit klappt
   const auftrag = player.auftrag;
   quelleFuer(q.nr + 1).then(n => { if (auftrag === player.auftrag) player.naechste = n; else gibFrei(n); }).catch(() => {});
@@ -55,12 +62,17 @@ async function ladeKapitel(nr, sekunde = 0, spielen = true) {
   if (auftrag === player.auftrag) starte(q, sekunde, spielen); else gibFrei(q);
 }
 
-async function hoere(t) {
-  if (player.titel?.id === t.id && player.kapitel.length) return ton.play();
+/** Mit spielen = false nur vorbereiten, dann startet der Tipp auf Abspielen ohne Wartezeit. */
+async function hoere(t, spielen = true) {
+  if (player.titel?.id === t.id && player.kapitel.length) return spielen && ton.play();
+  const wahl = ++player.wahl;
+  // iPhone gibt Ton nur direkt beim Tippen frei; das play() nach dem Laden der Kapitel kaeme sonst zu spaet
+  if (spielen && !tonFrei) { player.titel = null; ton.removeAttribute("src"); ton.play().catch(() => {}); }
   try {
     if (player.titel) { ton.pause(); await sichereHoerstand(); }
-    melde("Kapitel werden geladen");
+    if (spielen) melde("Kapitel werden geladen");
     const kapitel = await kapitelVon(t);
+    if (wahl !== player.wahl) return;
     if (!kapitel.length) throw new Error("keine Kapitel gefunden");
     Object.assign(player, {titel: t, kapitel});
     $("p-titel").textContent = t.titel;
@@ -70,9 +82,9 @@ async function hoere(t) {
     $("player").hidden = false;
     document.body.classList.add("mit-player");
     const s = st(t);
-    await ladeKapitel(Math.min(s.kapitel ?? 0, kapitel.length - 1), s.sekunde ?? 0);
-    $("meldung").hidden = true;
-  } catch (e) { melde("Hörbuch nicht geladen: " + e.message); }
+    await ladeKapitel(Math.min(s.kapitel ?? 0, kapitel.length - 1), s.sekunde ?? 0, spielen);
+    if (spielen) $("meldung").hidden = true;
+  } catch (e) { if (spielen) melde("Hörbuch nicht geladen: " + e.message); }
 }
 
 const springe = s => { ton.currentTime = Math.max(0, Math.min(ton.duration || Infinity, ton.currentTime + s)); };
@@ -150,6 +162,7 @@ for (const art of ["play", "pause"]) ton.addEventListener(art, () => {
   $("p-start").textContent = ton.paused ? "▶" : "❚❚";
   $("p-start").setAttribute("aria-label", ton.paused ? "Abspielen" : "Pause");
 });
+ton.addEventListener("playing", () => { tonFrei = true; });
 ton.addEventListener("pause", () => { if (!ton.ended) sichereHoerstand(); });
 ton.addEventListener("ended", async () => {
   if (!player.kapitel[player.nr + 1]) { sichereHoerstand(); melde("Ende des Hörbuchs. „Gehört“ setzt du selbst im Titel."); return; }

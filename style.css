@@ -96,3 +96,4 @@ body.mit-player #meldung { bottom: calc(88px + env(safe-area-inset-bottom)); }
 body.player-gross #meldung { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 @media (max-width: 700px) { #ansichten { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; } #ansichten button { flex: none; } }
 @media print { #player, #weiter { display: none; } }
+.hinweis{background:var(--linie);padding:10px 14px;border-radius:8px}

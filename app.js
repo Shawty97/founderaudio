@@ -155,9 +155,11 @@ function zeile(t, i, liste, plan) {
 }
 
 /** Zuletzt gehoerte Buecher mit einem Tipp fortsetzen. */
+const angefangen = () => katalog.filter(t => t.hoeren && st(t).kapitel != null && st(t).gehoert !== "fertig")
+  .sort((a, b) => Date.parse(st(b).geaendert) - Date.parse(st(a).geaendert));
+
 function zeichneWeiter() {
-  const offen = katalog.filter(t => t.hoeren && st(t).kapitel != null && st(t).gehoert !== "fertig")
-    .sort((a, b) => Date.parse(st(b).geaendert) - Date.parse(st(a).geaendert)).slice(0, 5);
+  const offen = angefangen().slice(0, 5);
   $("weiter").hidden = ansicht !== "beste" || !offen.length;
   $("weiter").replaceChildren(el("h2", {}, "Weiterhören"), el("div", {}, ...offen.map(t =>
     el("button", {type: "button", "aria-label": `Weiterhören: ${t.titel}`, onclick: () => hoere(t)}, el("img", {src: archivBild(t), alt: "", loading: "lazy"}),
@@ -259,6 +261,7 @@ function oeffne(t) {
       t.metadaten_url && link(t.metadaten_url, "Open Library"))));
   d.oncancel = e => { e.preventDefault(); sichere().then(ok => ok && d.close()); };
   d.onclose = () => d.replaceChildren(); // stoppt die Hoerprobe
+  if (t.hoeren) kapitelVon(t).catch(() => {}); // Kapitel schon holen, waehrend man liest
   d.showModal();
 }
 
@@ -287,4 +290,11 @@ rufe("/api/daten").then(d => {
   }
   $("kategorie").append(...[...new Set(katalog.map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
   zeichne();
+  const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
+  if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen
+  if (navigator.standalone === false && !localStorage.getItem("hinweis-weg")) { // nur Safari auf dem iPhone kennt standalone
+    const hinweis = el("p", {className: "hinweis"}, "Als App aufs iPhone: unten auf Teilen tippen, dann „Zum Home-Bildschirm“. ",
+      el("button", {type: "button", onclick: () => { localStorage.setItem("hinweis-weg", "1"); hinweis.remove(); }}, "Ok"));
+    document.querySelector("main").prepend(hinweis);
+  }
 }).catch(e => { $("anzahl").textContent = "Katalog nicht geladen: " + e.message; });
