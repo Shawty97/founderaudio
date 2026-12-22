@@ -1,6 +1,6 @@
 "use strict";
 // Haelt die App selbst offline bereit. Hoerbuecher liegen getrennt in "buecher" und ueberleben jede neue Version.
-const VERSION = "app-c04d6790cb50";
+const VERSION = "app-374fcf316246";
 const HUELLE = ["./", "index.html", "style.css", "lokal.js", "app.js", "player.js", "daten.json", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(HUELLE.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys()

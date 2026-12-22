@@ -7,7 +7,7 @@ const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null,
 const SCHRITT = 100;
 const MB_JE_STUNDE_JE_KBIT = 0.45; // 1 kbit/s * 3600 s / 8 / 1000
 const GLAETTUNG = 250;
-let katalog = [], stand = {}, ansicht = "beste", mittel = 0, sichtbar = SCHRITT;
+let katalog = [], stand = {}, ansicht = "beste", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
 
 const st = t => ({...LEER, ...stand[t.id]});
 const datum = iso => iso.split("-").reverse().join(".");
@@ -70,6 +70,7 @@ function auswahl() {
     titel: (a, b) => a.titel.localeCompare(b.titel),
     sterne: (a, b) => ende(a, b, t => t.audible?.sterne) || ende(a, b, t => t.audible?.stimmen),
     belastbar: (a, b) => ende(a, b, belastbar),
+    hoerer: (a, b) => ende(a, b, hoererwert),
     kurz: (a, b) => ende(a, b, t => t.stunden, true),
     neu: (a, b) => ende(a, b, t => t.jahr),
   };
@@ -89,6 +90,10 @@ function belastbar(t) {
   const {sterne: s, stimmen: n} = t.audible;
   return (n * s + GLAETTUNG * mittel) / (n + GLAETTUNG);
 }
+
+// Gleiche Glaettung fuer die Hoererbewertungen beim Internet Archive, dort sind schon 10 Stimmen viel
+const hoererwert = t => t.hoeren?.bewertung && (t.hoeren.bewertung.stimmen * t.hoeren.bewertung.sterne + 10 * hoererMittel) / (t.hoeren.bewertung.stimmen + 10);
+const hoererText = t => t.hoeren?.bewertung && `★ ${zahl(t.hoeren.bewertung.sterne, 1)} · ${zahl(t.hoeren.bewertung.stimmen)} ${t.hoeren.bewertung.stimmen === 1 ? "Bewertung" : "Bewertungen"} beim Internet Archive`;
 
 function sterne(t) {
   const b = t.audible;
@@ -146,6 +151,7 @@ function zeile(t, i, liste, plan) {
       (t.hoeren?.warum || t.frage) && el("p", {className: "frage"}, t.hoeren?.warum || t.frage),
       el("div", {className: "leise"}, angaben.join(" · ")),
       sterne(t) && el("div", {className: "leise"}, sterne(t)),
+      hoererText(t) && el("div", {className: "leise"}, hoererText(t)),
       t.deutsch?.length > 0 && el("div", {className: "leise"}, "Auch auf Deutsch"),
       ansicht === "naechstes" && plan.has(t.id) && el("div", {className: "leise"}, `Fertig etwa am ${plan.get(t.id)}`),
       ansicht === "notizen" && el("p", {className: "notiztext"}, st(t).notiz),
@@ -283,6 +289,8 @@ rufe("/api/daten").then(d => {
   ({katalog, stand} = d);
   const bewertet = katalog.filter(t => t.audible);
   mittel = bewertet.reduce((a, t) => a + t.audible.sterne, 0) / (bewertet.length || 1);
+  const beurteilt = katalog.filter(t => t.hoeren?.bewertung);
+  hoererMittel = beurteilt.reduce((a, t) => a + t.hoeren.bewertung.sterne, 0) / (beurteilt.length || 1);
   if (d.iphone) Object.assign($("iphone"), {href: d.iphone, hidden: false, textContent: "iPhone-Link: " + d.iphone});
   for (const feld of ["minuten", "tempo"]) {
     $(feld).value = localStorage.getItem(feld) || (feld === "minuten" ? "60" : "1");

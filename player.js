@@ -2,6 +2,7 @@
 // Spielt ganze Gratis-Hoerbuecher vom Internet Archive, geladene Buecher aus dem Speicher des Geraets.
 const SICHERN_ALLE_MS = 15000;
 const SPEICHER = "buecher";
+const VORLAUF_S = 600;
 const player = {titel: null, kapitel: [], nr: 0, wahl: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafBis: 0, schlafKapitel: false};
 const ton = $("ton");
 
@@ -64,7 +65,7 @@ async function ladeKapitel(nr, sekunde = 0, spielen = true) {
 
 /** Mit spielen = false nur vorbereiten, dann startet der Tipp auf Abspielen ohne Wartezeit. */
 async function hoere(t, spielen = true) {
-  if (player.titel?.id === t.id && player.kapitel.length) return spielen && ton.play();
+  if (player.titel?.id === t.id && player.kapitel.length) return spielen && spiele();
   const wahl = ++player.wahl;
   // iPhone gibt Ton nur direkt beim Tippen frei; das play() nach dem Laden der Kapitel kaeme sonst zu spaet
   if (spielen && !tonFrei) { player.titel = null; ton.removeAttribute("src"); ton.play().catch(() => {}); }
@@ -89,7 +90,9 @@ async function hoere(t, spielen = true) {
 
 const springe = s => { ton.currentTime = Math.max(0, Math.min(ton.duration || Infinity, ton.currentTime + s)); };
 const wechsle = schritt => ladeKapitel(player.nr + schritt);
-const spieleOderPausiere = () => ton.paused ? ton.play().catch(e => melde("Start nicht möglich: " + e.message)) : ton.pause();
+/** Nach einem Netzabbruch ist das Audio-Element tot, dann das Kapitel an derselben Stelle neu laden. */
+const spiele = () => ton.error ? ladeKapitel(player.nr, player.start || ton.currentTime) : ton.play().catch(e => melde("Start nicht möglich: " + e.message));
+const spieleOderPausiere = () => ton.paused || ton.error ? spiele() : ton.pause();
 
 function zeigeLauf() {
   const laenge = ton.duration || player.kapitel[player.nr]?.sekunden || 0, jetzt = player.start || ton.currentTime || 0;
@@ -114,6 +117,19 @@ async function setzeLesezeichen() {
   const t = player.titel, notiz = st(t).notiz;
   const zeile = `Lesezeichen: Kapitel ${player.nr + 1}, ${uhrzeit(ton.currentTime)} · ${player.kapitel[player.nr].titel}`;
   if (await speichere(t, {notiz: notiz ? `${notiz}\n${zeile}` : zeile})) melde("Lesezeichen steht in deinen Notizen.");
+}
+
+/** Laedt das naechste Kapitel 10 Minuten vor Schluss ganz in den Speicher, damit der Wechsel auch im Funkloch und bei gesperrtem Bildschirm klappt. */
+async function holeNaechstes() {
+  const n = player.naechste;
+  if (!n || n.laeuft || n.url.startsWith("blob:") || !((ton.duration - ton.currentTime) / ton.playbackRate < VORLAUF_S)) return;
+  n.laeuft = true;
+  try {
+    const r = await fetch(n.url);
+    if (!r.ok) throw new Error(r.status);
+    const inhalt = await r.blob();
+    if (player.naechste === n) n.url = URL.createObjectURL(inhalt);
+  } catch { setTimeout(() => { n.laeuft = false; }, 30000); } // Funkloch: spaeter noch einmal, sonst bleibt Streaming
 }
 
 /** Laedt alle Kapitel ins Geraet. Abbruch ist harmlos: vorhandene Kapitel werden beim naechsten Mal uebersprungen. */
@@ -155,6 +171,7 @@ ton.addEventListener("loadedmetadata", () => {
 });
 ton.addEventListener("timeupdate", () => {
   zeigeLauf();
+  if (!ton.paused) holeNaechstes();
   if (player.schlafBis && Date.now() >= player.schlafBis) { stelleSchlaf("0"); ton.pause(); }
   if (!ton.paused && Date.now() - player.gesichert > SICHERN_ALLE_MS) sichereHoerstand();
 });
@@ -171,7 +188,7 @@ ton.addEventListener("ended", async () => {
   await ladeKapitel(player.nr + 1, 0, !schlafen);
   sichereHoerstand();
 });
-ton.addEventListener("error", () => { if (ton.src) melde("Dieses Kapitel lässt sich gerade nicht laden. Internet prüfen oder später noch einmal."); });
+ton.addEventListener("error", () => { if (ton.src) melde("Dieses Kapitel lässt sich gerade nicht laden. Internet prüfen und dann auf Start tippen."); });
 
 function stelleSchlaf(wert) {
   $("p-schlaf").value = wert;
@@ -192,6 +209,6 @@ $("p-marke").addEventListener("click", setzeLesezeichen);
 $("p-tempo").value = localStorage.getItem("p-tempo") || "1";
 $("p-tempo").addEventListener("change", e => { localStorage.setItem("p-tempo", e.target.value); ton.playbackRate = ton.defaultPlaybackRate = Number(e.target.value); zeigeLauf(); });
 window.addEventListener("pagehide", () => sichereHoerstand(true));
-if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: () => ton.play(), pause: () => ton.pause(), seekbackward: () => springe(-30),
+if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: spiele, pause: () => ton.pause(), seekbackward: () => springe(-30),
   seekforward: () => springe(30), previoustrack: () => wechsle(-1), nexttrack: () => wechsle(1), seekto: e => { ton.currentTime = e.seekTime; }}))
   try { navigator.mediaSession.setActionHandler(taste, tun); } catch { /* Taste auf diesem Geraet nicht vorhanden */ }
