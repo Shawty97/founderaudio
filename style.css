@@ -241,3 +241,4 @@ h4{font:600 17px/1.25 var(--buch);margin:0 0 6px}
 .antworten button{width:100%;justify-content:stretch;justify-items:start;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--linie);padding:14px 0;gap:5px}
 .antworten button>span{font:500 17px/1.4 var(--buch)}
 q{color:var(--leise);font:italic 14px/1.4 var(--buch);quotes:"“" "”"}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--grund);z-index:9}
