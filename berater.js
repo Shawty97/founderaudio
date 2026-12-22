@@ -89,6 +89,7 @@ function zeichneBerater(neu = false) {
   if (!frage) return $("b-antwort").replaceChildren();
   const w = verstehe(frage), treffer = berate(w), was = verstanden(w);
   $("b-antwort").replaceChildren(...[
+    antwortBlock(frage),
     el("p", {className: "verstanden"}, !was.length ? "Das habe ich nicht verstanden. Nenne ein Thema, eine Länge oder ein Buch, das dir gefallen hat."
       : treffer.length ? `Verstanden: ${was.join(", ")}` : `Verstanden: ${was.join(", ")}. Dazu habe ich nichts gefunden. Lass eine Bedingung weg.`),
     el("ol", {className: "buecher"}, ...treffer.slice(0, gezeigt).map(({t, themen}) => zeile(t, themen.length ? `Passt zu ${themen.map(k => THEMEN[k][0]).join(" und ")}` : null))),

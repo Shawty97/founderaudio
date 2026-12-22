@@ -229,7 +229,7 @@ function speicherbedarf(titel) {
 function zeichne() {
   for (const [id, an] of [["s-start", seite === "start"], ["s-berater", seite === "berater"], ["s-listen", !!BEREICHE[seite]]]) $(id).hidden = !an;
   for (const k of document.querySelectorAll("#leiste button")) k.toggleAttribute("aria-current", k.dataset.seite === seite);
-  if (seite === "start") { zeichneWeiter(); return zeichneRegale(); }
+  if (seite === "start") { zeichneWeiter(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
   if (seite === "berater") return zeichneBerater();
   $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
   $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
@@ -260,7 +260,7 @@ function zeichne() {
   $("mehr").hidden = liste.length <= sichtbar;
 }
 
-function oeffne(t) {
+function oeffne(t, kapitel) {
   const s = st(t), a = t.ausgaben[0], suche = encodeURIComponent(`${t.titel.split(":")[0]} ${t.autor}`);
   const link = (url, text) => el("a", {href: url, target: "_blank", rel: "noopener noreferrer"}, text);
   const haken = (feld, text, bild, ein = () => 1, aus = 0) => {
@@ -281,6 +281,7 @@ function oeffne(t) {
     + `${x.ungekuerzt ? "ungekürzt" : "gekürzt oder ungekürzt: unbekannt"} · ${x.shop}`
     + (x.preis > 0 ? ` · ${zahl(x.preis, 2)} ${x.waehrung}` : ""));
   const d = $("detail");
+  const zu = async tun => { if (await sichere()) { d.close(); tun(); } };
   d.replaceChildren(el("div", {},
     el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: async () => { if (await sichere()) d.close(); }}, symbol("zu")),
     el("div", {className: "kopf"}, t.hoeren && el("img", {className: "hinter", src: archivBild(t), alt: ""}), cover(t),
@@ -297,6 +298,7 @@ function oeffne(t) {
       kiLink("Worum geht es?", `Ich überlege, „${t.titel}“ von ${t.autor} zu hören. Nenne mir auf Deutsch die 5 Kernideen, für wen es sich lohnt und was heute überholt ist. Trenne sicheres Wissen von Vermutungen.`),
       kiLink("Auf mich anwenden", `Ich höre „${t.titel}“ von ${t.autor}. Stelle mir auf Deutsch 3 kurze Fragen zu meiner Lage und leite dann konkrete nächste Schritte aus den Ideen des Buchs ab.`),
       kiLink("Prüf mein Wissen", `Ich habe „${t.titel}“ von ${t.autor} gehört. Prüfe mich auf Deutsch mit 5 Fragen, immer eine nach der anderen, und erkläre nach jeder Antwort, was stimmt.`)),
+    buchGehirn(t, zu, kapitel),
     lesezeichen(t).length > 0 && el("div", {}, el("h3", {}, "Lesezeichen"), el("div", {className: "marken"}, ...lesezeichen(t).map(m =>
       el("button", {type: "button", onclick: async () => { if (!await sichere()) return; d.close(); springeZu(t, m); }}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${m.zeit}`, el("small", {}, m.name))))),
     t.hoeren && aehnliche(t, 8).length > 0 && regal("Ähnliche Bücher", aehnliche(t, 8).map(x => kachel(x, async () => { if (await sichere()) { d.close(); setTimeout(() => oeffne(x)); } }))),
@@ -320,7 +322,10 @@ function oeffne(t) {
   d.onclose = () => d.replaceChildren(); // stoppt die Hoerprobe
   if (t.hoeren) kapitelVon(t).catch(() => {}); // Kapitel schon holen, waehrend man liest
   d.showModal();
+  const ziel = kapitel != null && d.querySelector(".kapitel[open]");
   d.scrollTop = 0;
+  // erst nach dem ersten Bildaufbau: WebKit verwirft das Scrollen direkt nach showModal
+  if (ziel) requestAnimationFrame(() => requestAnimationFrame(() => ziel.scrollIntoView()));
 }
 
 $("einlesen").addEventListener("change", async e => {
@@ -339,7 +344,7 @@ $("mehr").addEventListener("click", () => { sichtbar += SCHRITT; zeichne(); });
 
 // Erst loslegen, wenn auch berater.js und player.js da sind; die Buchliste kann schneller sein als sie
 const skripteDa = new Promise(fertig => document.addEventListener("DOMContentLoaded", fertig, {once: true}));
-Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
+const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
   ({katalog, stand} = d);
   const bewertet = katalog.filter(t => t.audible);
   mittel = bewertet.reduce((a, t) => a + t.audible.sterne, 0) / (bewertet.length || 1);

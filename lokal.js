@@ -35,6 +35,11 @@ function lokalEinlesen(daten) {
     return !vorher[id] || Date.parse(e.geaendert) > Date.parse(vorher[id].geaendert);
   }).map(([id, e]) => [id, {...e, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}]));
   lokalSchreibe({...vorher, ...neu});
+  if (daten.karten && typeof daten.karten === "object") { // Merkfragen: je Karte gewinnt die hoehere Stufe
+    const da = JSON.parse(localStorage.getItem(KARTEN) || "{}");
+    const gut = Object.entries(daten.karten).filter(([id, k]) => /^\d+-\d+$/.test(id) && Number.isInteger(k?.stufe) && Number.isFinite(k.faellig) && k.stufe > (da[id]?.stufe ?? -2));
+    localStorage.setItem(KARTEN, JSON.stringify({...da, ...Object.fromEntries(gut.map(([id, k]) => [id, {stufe: Math.min(k.stufe, PAUSEN.length - 1), faellig: k.faellig}]))}));
+  }
   return {uebernommen: Object.keys(neu).length, unveraendert: Object.keys(daten.stand).length - Object.keys(neu).length};
 }
 
@@ -51,7 +56,7 @@ async function lokal(pfad, {method = "GET", body} = {}) {
     return neu;
   }
   if (pfad === "/api/sicherung") return method === "POST" ? lokalEinlesen(JSON.parse(body))
-    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), stand: lokalLies()};
+    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), stand: lokalLies(), karten: kartenStand()};
   throw new Error("Nicht gefunden");
 }
 

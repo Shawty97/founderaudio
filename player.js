@@ -23,6 +23,15 @@ async function quelleFuer(nr) {
   return {nr, url: treffer ? URL.createObjectURL(await treffer.blob()) : k.url};
 }
 
+/** Zeile unter dem Player: Kernideen des Kapitels, wenn ausgewertet, und die Frage an Claude. */
+function zeigeWissen() {
+  const t = player.titel, k = player.kapitel[player.nr];
+  $("p-ki").replaceChildren(...[
+    einheitBei(t, player.nr) && el("button", {type: "button", onclick: () => oeffne(t, player.nr)}, symbol("idee"), "Kernideen"),
+    kiLink("Claude fragen", `Ich höre „${t.titel}“ von ${t.autor} und bin bei Kapitel ${player.nr + 1} von ${player.kapitel.length}: „${k.titel}“. `
+      + "Fasse mir auf Deutsch kurz zusammen, was bis hierhin wichtig war, ohne vorzugreifen, und nenne 3 Punkte, auf die ich in diesem Kapitel achten soll. Sag ehrlich, wenn du dir bei etwas nicht sicher bist.")].filter(Boolean));
+}
+
 async function sichereHoerstand(beimVerlassen = false) {
   if (!player.titel || !player.kapitel.length || !player.beruehrt) return; // nur bereitgelegt zaehlt nicht als gehoert
   player.gesichert = Date.now();
@@ -45,8 +54,7 @@ function starte(q, sekunde, spielen) {
   $("p-kaptext").textContent = `Kapitel ${q.nr + 1} von ${player.kapitel.length} · ${k.titel}`;
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: k.titel, artist: player.titel.autor, album: player.titel.titel,
     artwork: [{src: new URL(archivBild(player.titel), location.href).href}]});
-  $("p-ki").replaceChildren(kiLink("Claude fragen: Wo bin ich gerade?", `Ich höre „${player.titel.titel}“ von ${player.titel.autor} und bin bei Kapitel ${q.nr + 1} von ${player.kapitel.length}: „${k.titel}“. `
-    + "Fasse mir auf Deutsch kurz zusammen, was bis hierhin wichtig war, ohne vorzugreifen, und nenne 3 Punkte, auf die ich in diesem Kapitel achten soll. Sag ehrlich, wenn du dir bei etwas nicht sicher bist."));
+  zeigeWissen();
   zeigeLauf();
   if (spielen) ton.play().catch(e => { if (e.name !== "AbortError") melde("Tippe im Player auf Start."); });
   // iPhone laedt vor dem Tippen nichts vor; diese Anfrage baut wenigstens die Verbindungen zum Archiv schon auf

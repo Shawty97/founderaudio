@@ -204,3 +204,40 @@ dialog .links{display:flex;flex-wrap:wrap;gap:14px}
 @media (max-height:859px){.gross #p-cover{width:min(100%,25vh)}#player.gross{gap:11px}}
 @media (max-height:700px){.gross #p-cover{width:min(100%,24vh)}#player.gross{gap:10px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Buch-Gehirn */
+#p-ki{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.gross #p-ki button{background:none}
+#gehirn h3{margin-top:34px}
+.kernideen{margin:0 0 16px;padding:0;list-style:none}
+.kernideen li{padding:12px 0;border-bottom:1px solid var(--linie);font:500 17px/1.4 var(--buch)}
+.kapitel{border-bottom:1px solid var(--linie);scroll-margin-top:calc(env(safe-area-inset-top) + 64px)}
+summary{cursor:pointer;list-style:none;padding:14px 0}
+summary::-webkit-details-marker{display:none}
+.kapitel>summary{display:grid;gap:4px}
+.kapitel>summary strong{font:600 17px/1.25 var(--buch)}
+.kapitel>summary span{color:var(--leise);font-size:15px}
+.kapitel[open]>summary strong{color:var(--messing)}
+.kapitel[open]{padding-bottom:18px}
+.idee{margin:6px 0 18px}
+.idee p{margin:0 0 6px}
+blockquote{margin:0;color:var(--leise);font:italic 15px/1.45 var(--buch);quotes:"“" "”"}
+blockquote::before{content:open-quote}
+blockquote::after{content:close-quote}
+h4{font:600 17px/1.25 var(--buch);margin:0 0 6px}
+.tun,.verbindung,.karte{background:var(--flaeche);border-radius:16px;padding:16px;margin:0 0 14px}
+.tun p{margin:0 0 12px}
+.merkfrage summary{color:var(--messing)}
+.merkfrage summary::before{content:"Merkfrage: "}
+#karten .karte,#verbindung .verbindung{margin:26px 0 0;padding:20px}
+.karte p{margin:6px 0 14px}
+.urteil{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.verbindung h4{font-size:21px}
+.verbindung button{width:100%;justify-content:flex-start;align-items:flex-start;gap:12px;background:none;text-align:left;padding:10px 0;border-radius:8px}
+.verbindung .cover{width:52px;flex:none}
+.verbindung button>span,.antworten button{display:grid;gap:2px}
+.verbindung button span span{color:var(--leise);font-size:15px}
+.antworten{margin:22px 0 30px}
+.antworten button{width:100%;justify-content:stretch;justify-items:start;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--linie);padding:14px 0;gap:5px}
+.antworten button>span{font:500 17px/1.4 var(--buch)}
+q{color:var(--leise);font:italic 14px/1.4 var(--buch);quotes:"“" "”"}
