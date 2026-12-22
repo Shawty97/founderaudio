@@ -364,4 +364,7 @@ const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
       el("button", {type: "button", onclick: () => { localStorage.setItem("hinweis-weg", "1"); hinweis.remove(); }}, "Ok"));
     $("weiter").before(hinweis);
   }
-}).catch(e => { $("weiter").replaceChildren(el("p", {className: "warn"}, "Bücher nicht geladen: " + e.message)); });
+}).catch(e => {
+  // Selbstheilung: Seite und Skripte aus zwei Versionen, ein Neuladen holt beides aus derselben
+  if (navigator.serviceWorker?.controller && !sessionStorage.getItem("geheilt")) { sessionStorage.setItem("geheilt", "1"); return location.reload(); }
+  $("weiter").replaceChildren(el("p", {className: "warn"}, "Bücher nicht geladen: " + e.message)); });

@@ -70,9 +70,20 @@ document.addEventListener("click", async e => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 if ("serviceWorker" in navigator) {
-  const warDa = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { // neue Version gleich zeigen, aber nie beim Hoeren oder Schreiben stoeren
-    if (warDa && $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea")) location.reload();
-  });
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  let umgeschaltet = false;
+  // nie beim Hoeren oder Schreiben stoeren
+  const frei = () => $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea");
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (umgeschaltet) location.reload(); });
+  navigator.serviceWorker.register("sw.js").then(async reg => {
+    const pruefen = () => {
+      if (!reg.waiting || !navigator.serviceWorker.controller || !frei()) return;
+      umgeschaltet = true;
+      reg.waiting.postMessage("umschalten");
+    };
+    await bereit; // erst wenn alle Skripte dieser Version laufen
+    reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", pruefen));
+    reg.installing?.addEventListener("statechange", pruefen);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { pruefen(); reg.update().catch(() => {}); } });
+    pruefen();
+  }).catch(() => {});
 }
