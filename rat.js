@@ -54,7 +54,7 @@ function zeichneFrage() {
   feld.setAttribute("autocorrect", "off"); // als Eigenschaft ist es in neuem WebKit ein Ja/Nein-Wert
   $("frage").append(el("section", {id: "ratfrage"}, el("h2", {}, "Vor welcher Entscheidung stehst du?"),
     el("form", {onsubmit: e => { e.preventDefault(); if (!feld.value.trim()) return feld.focus(); $("b-frage").value = feld.value.trim(); feld.value = ""; geheZu("berater"); zeichneBerater(true); }},
-      feld, el("button", {type: "submit", className: "hoeren", "aria-label": "Rat holen"}, symbol("funke"))),
+      feld, el("button", {type: "submit", className: "hoeren", "aria-label": "Rat holen"}, symbol("suche"))),
     ...[0, 1, 2].map(i => ratZeile(alle[(ab + i) % alle.length])),
     el("button", {type: "button", className: "breit", onclick: () => { $("b-frage").value = ""; geheZu("berater"); zeichneBerater(true); }}, `Alle ${alle.length} Entscheidungen`)));
 }

@@ -12,7 +12,7 @@ const lokalSchreibe = s => localStorage.setItem(LOKAL_STAND, JSON.stringify(s));
 
 function lokalPruefe(werte) {
   if (!werte || typeof werte !== "object" || !Object.keys(werte).length) throw new Error("Unbekannte oder fehlende Felder");
-  for (const [k, v] of Object.entries(werte)) if (!Object.hasOwn(LOKAL_PRUEFUNG, k) || !LOKAL_PRUEFUNG[k](v)) throw new Error(`Ungültiger Wert für ${k}`);
+  for (const [k, v] of Object.entries(werte)) if (!Object.prototype.hasOwnProperty.call(LOKAL_PRUEFUNG, k) || !LOKAL_PRUEFUNG[k](v)) throw new Error(`Ungültiger Wert für ${k}`);
   return werte;
 }
 
@@ -77,11 +77,11 @@ function sicherungFaellig(jetzt = Date.now()) {
 
 function zeichneSichern() {
   $("sichern").replaceChildren(...(sicherungFaellig() ? [el("section", {className: "karte"}, el("h2", {}, "Sichere deinen Stand"),
-    el("p", {}, "Hörstand, Notizen und Vorhaben liegen nur auf diesem Gerät. Tippe auf „Jetzt sichern“, dann auf „In Dateien sichern“ und wähle iCloud Drive."),
+    el("p", {}, "Hörstand, Notizen und Vorhaben liegen nur auf diesem Gerät. " + (navigator.maxTouchPoints > 1 && navigator.standalone !== undefined ? "Tippe auf „Jetzt sichern“, dann auf „In Dateien sichern“ und wähle iCloud Drive." : "„Jetzt sichern“ speichert sie als Datei.")),
     el("div", {className: "urteil"}, el("button", {type: "button", onclick: () => { localStorage.setItem(SPAETER, String(Date.now() + 3 * TAG_MS)); zeichneSichern(); }}, "In 3 Tagen"),
       el("a", {href: "/api/sicherung", className: "knopf"}, "Jetzt sichern")))] : []));
 }
-navigator.storage?.persist?.().catch(() => {}); // bittet das Geraet, den Stand nicht von selbst zu loeschen
+if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); // bittet das Geraet, den Stand nicht von selbst zu loeschen
 
 document.addEventListener("click", async e => {
   if (!e.target.closest?.('a[href="/api/sicherung"]')) return;
@@ -113,3 +113,11 @@ if ("serviceWorker" in navigator) {
     pruefen();
   }).catch(() => {});
 }
+
+// Zweiter Tab am PC: dessen Aenderungen uebernehmen, sonst ueberschreiben sich beide
+addEventListener("storage", e => {
+  if (e.key !== LOKAL_STAND) return;
+  stand = lokalLies();
+  zeichne();
+  if (ton.paused && player.titel) { const t = player.titel; player.titel = null; hoere(t, false); }
+});

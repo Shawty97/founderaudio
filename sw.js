@@ -1,6 +1,6 @@
 "use strict";
 // Haelt die App selbst offline bereit. Hoerbuecher liegen getrennt in "buecher" und ueberleben jede neue Version.
-const VERSION = "app-12b195565761";
+const VERSION = "app-361c7cc436ab";
 const HUELLE = ["./", "index.html", "style.css", "lokal.js", "app.js", "berater.js", "gehirn.js", "rat.js", "player.js", "daten.json", "gehirn.json", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(HUELLE.map(u => new Request(u, {cache: "reload"}))))));
 // Neue Version wartet, bis eine fertig geladene Seite umschaltet. Sofort uebernehmen mischt alte Seite und neue Skripte.
@@ -14,7 +14,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open("cover").then(async c => {
       const da = await c.match(e.request);
       if (da) return da;
-      const r = await fetch(e.request);
+      const r = await fetch(e.request).catch(() => Response.error());
       if (r.ok) await c.put(e.request, r.clone());
       return r;
     }));
@@ -22,11 +22,11 @@ self.addEventListener("fetch", e => {
   }
   if (url.pathname.includes("/kapitel/")) {
     e.respondWith(caches.open("kapitel").then(async c => {
-      try {
-        const r = await fetch(e.request);
-        if (r.ok) await c.put(e.request, r.clone());
-        return r;
-      } catch (fehler) { return (await c.match(e.request)) || Response.error(); }
+      const da = await c.match(e.request); // zuerst der Speicher, sonst haengt schwaches Netz auch geladene Buecher auf
+      const frisch = fetch(e.request).then(async r => { if (r.ok) await c.put(e.request, r.clone()); return r; });
+      if (!da) return frisch.catch(() => Response.error());
+      e.waitUntil(frisch.catch(() => {}));
+      return da;
     }));
     return;
   }

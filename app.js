@@ -1,4 +1,9 @@
 "use strict";
+// iOS vor 15.4 kennt <dialog> nicht: schlichter Ersatz, damit Buchseite und Kapitelliste trotzdem aufgehen
+for (const d of document.querySelectorAll("dialog")) if (!d.showModal) {
+  d.showModal = () => d.setAttribute("open", "");
+  d.close = () => { d.removeAttribute("open"); d.dispatchEvent(new Event("close")); };
+}
 const $ = id => document.getElementById(id);
 const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", vorhaben: "Vorhaben", notizen: "Notizen"};
 const EIGENSTAENDIG = typeof lokal === "function"; // App ohne Mac, siehe lokal.js
@@ -144,14 +149,13 @@ const laenge = t => t.stunden && (t.stunden_echt ? dauer(t) : `ca. ${zahl(t.stun
 /** Eine Buchzeile. grund erklaert, warum der Berater sie zeigt; extra ist ein zusaetzlicher Knopf. */
 function zeile(t, grund, extra) {
   const s = st(t);
-  const angaben = [laenge(t), t.hoeren?.bewertung && `★ ${zahl(t.hoeren.bewertung.sterne, 1)} (${zahl(t.hoeren.bewertung.stimmen)})`, s.geladen && "geladen",
+  const angaben = [t.autor, t.stunden && `${zahl(t.stunden, 1)} Std.`, t.hoeren?.bewertung?.stimmen >= 5 && `★ ${zahl(t.hoeren.bewertung.sterne, 1)}`, s.geladen && "geladen",
     s.gehoert === "fertig" ? "gehört" : s.kapitel != null && `bei Kapitel ${s.kapitel + 1}`].filter(Boolean);
   return el("li", {},
     el("button", {type: "button", className: "buch", onclick: () => oeffne(t)}, cover(t, 100),
-      el("span", {}, el("strong", {}, t.titel), el("span", {}, t.autor),
+      el("span", {}, el("strong", {}, t.titel), el("small", {}, angaben.join(" · ")),
         (t.hoeren?.warum || t.frage) && el("span", {className: "warum"}, t.hoeren?.warum || t.frage),
         grund && el("span", {className: "grund"}, grund),
-        el("small", {}, angaben.join(" · ")),
         t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
     extra, hoerKnopf(t));
 }
@@ -166,6 +170,17 @@ const anteil = t => Math.min(1, (st(t).kapitel || 0) / (t.hoeren.kapitel || 1));
 const kachel = (t, tun = () => oeffne(t), text = t.autor) => el("button", {type: "button", className: "kachel", onclick: tun}, cover(t), el("strong", {}, t.titel), el("small", {}, text));
 const regal = (titel, buecher, alle) => el("section", {className: "regal"},
   el("div", {}, el("h2", {}, titel), alle && el("button", {type: "button", "aria-label": `Alle: ${titel}`, onclick: alle}, "Alle")), el("div", {className: "reihe"}, ...buecher));
+
+/** Gehoerte Zeit je Tag. Liegt nur auf diesem Geraet und nicht in der Sicherung. */
+const tagVon = d => d.toLocaleDateString("sv-SE");
+const hoerzeit = () => JSON.parse(localStorage.getItem("hoerzeit") || "{}");
+function zeichneHoerzeit() {
+  const alle = hoerzeit(), montag = new Date();
+  montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
+  const min = Math.round(Object.entries(alle).reduce((a, [tag, s]) => a + (tag >= tagVon(montag) ? s : 0), 0) / 60), tage = Object.values(alle).filter(s => s >= 60).length;
+  $("hoerzeit").hidden = !tage;
+  $("hoerzeit").textContent = `Diese Woche ${min >= 60 ? `${Math.floor(min / 60)} Std. ` : ""}${min % 60} Min. gehört. Insgesamt an ${tage} ${tage === 1 ? "Tag" : "Tagen"}.`;
+}
 
 function zeichneWeiter() {
   const offen = angefangen(), t = offen[0] || katalog.find(x => x.hoeren?.platz === 1);
@@ -229,7 +244,7 @@ function speicherbedarf(titel) {
 function zeichne() {
   for (const [id, an] of [["s-start", seite === "start"], ["s-berater", seite === "berater"], ["s-listen", !!BEREICHE[seite]]]) $(id).hidden = !an;
   for (const k of document.querySelectorAll("#leiste button")) k.toggleAttribute("aria-current", k.dataset.seite === seite);
-  if (seite === "start") { zeichneWeiter(); zeichneFrage(); if (EIGENSTAENDIG) zeichneSichern(); zeichneVorhaben(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
+  if (seite === "start") { zeichneWeiter(); zeichneHoerzeit(); zeichneFrage(); if (EIGENSTAENDIG) zeichneSichern(); zeichneVorhaben(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
   if (seite === "berater") return zeichneBerater();
   $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
   $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
@@ -247,7 +262,7 @@ function zeichne() {
   $("anzahl").textContent = ansicht === "naechstes"
     ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
     : ansicht === "alle" ? `${zahl(liste.length)} Titel, die es nicht legal gratis gibt. Nur als Wunschliste.`
-    : ansicht === "beste" ? `${zahl(liste.length)} Klassiker als ganze Hörbücher, Englisch, kostenlos. Auswahl von Claude, kein offizielles Ranking.`
+    : ansicht === "beste" ? `${zahl(liste.length)} Klassiker, Englisch, kostenlos. Auswahl von Claude.`
     : ansicht === "gratis" ? `${zahl(liste.length)} ganze Sachhörbücher, Englisch, kostenlos.`
     : liste.length ? `${liste.length} Titel` : ansicht === "merkliste" ? "Noch nichts gemerkt. Öffne ein Buch und tippe auf „Merken“."
     : ansicht === "notizen" ? "Noch keine Notizen. Öffne einen Titel und beantworte die Frage zum Buch."
@@ -259,7 +274,7 @@ function zeichne() {
     + `${s.gemessen} gemessen, ${s.anzahl - s.gemessen - s.unbekannt} geschätzt` + (s.unbekannt ? `, ${s.unbekannt} ohne Längenangabe nicht eingerechnet.` : ".");
   const plan = hoerplan(liste), offen = liste.filter(t => st(t).gehoert !== "fertig"), ohne = offen.length - plan.size;
   $("plan").hidden = ansicht !== "naechstes";
-  $("plantext").textContent = (plan.size ? `Mit diesem Tempo bist du etwa am ${[...plan.values()].pop()} durch.` : "Alles gehört.")
+  $("plantext").textContent = (plan.size ? `Bei ${zahl(Number($("minuten").value))} Min. am Tag bist du etwa am ${[...plan.values()].pop()} durch.` : "Alles gehört.")
     + (ohne ? ` ${ohne} Titel ohne Längenangabe nicht eingerechnet.` : "");
   $("liste").replaceChildren(...liste.slice(0, sichtbar).map((t, i) => zeile(t, ansicht === "notizen" ? st(t).notiz : ansicht === "naechstes" && plan.has(t.id) ? `Fertig etwa am ${plan.get(t.id)}` : null,
     ansicht === "naechstes" && st(t).naechstes != null && i > 0 && hochKnopf(t, liste[i - 1]))));
@@ -348,6 +363,17 @@ $("einlesen").addEventListener("change", async e => {
 for (const id of ["suche", "kategorie", "nachweis", "sprache", "sortierung", "bitrate"]) $(id).addEventListener("input", () => { sichtbar = SCHRITT; zeichne(); });
 $("mehr").addEventListener("click", () => { sichtbar += SCHRITT; zeichne(); });
 
+// Android und PC (Chrome, Edge) bieten das Installieren selbst an; iPhone und Firefox kennen das Ereignis nicht
+let installation = null;
+function zeigeInstallation() {
+  if (localStorage.getItem("hinweis-weg") || document.querySelector(".hinweis")) return;
+  const weg = () => { localStorage.setItem("hinweis-weg", "1"); hinweis.remove(); };
+  const hinweis = el("div", {className: "hinweis"}, "FounderAudio als App auf diesem Gerät: ",
+    el("span", {className: "knoepfe"}, el("button", {type: "button", className: "hoeren", onclick: () => { installation.prompt(); weg(); }}, "Installieren"), el("button", {type: "button", onclick: weg}, "Nicht jetzt")));
+  $("weiter").before(hinweis);
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installation = e; if (katalog.length) zeigeInstallation(); });
+
 // Erst loslegen, wenn auch berater.js und player.js da sind; die Buchliste kann schneller sein als sie
 const skripteDa = new Promise(fertig => document.addEventListener("DOMContentLoaded", fertig, {once: true}));
 const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
@@ -365,11 +391,12 @@ const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
   zeichne();
   const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
   if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen
-  if (navigator.standalone === false && !localStorage.getItem("hinweis-weg")) { // nur Safari auf dem iPhone kennt standalone
-    const hinweis = el("p", {className: "hinweis"}, "Als App aufs iPhone: auf „…“ oder das Teilen-Symbol tippen, dann „Teilen“, „Mehr anzeigen“ und „Zum Home-Bildschirm“. ",
+  if (navigator.standalone === false && navigator.maxTouchPoints > 1 && !localStorage.getItem("hinweis-weg")) { // iPhone und iPad; Safari am Mac kennt standalone auch, hat aber keinen Touchscreen
+    const hinweis = el("p", {className: "hinweis"}, "Als App behalten: auf „…“ oder Teilen tippen, dann „Zum Home-Bildschirm“. Im Browser kann dein Hörstand nach 7 Tagen Pause verloren gehen.",
       el("button", {type: "button", onclick: () => { localStorage.setItem("hinweis-weg", "1"); hinweis.remove(); }}, "Ok"));
     $("weiter").before(hinweis);
   }
+  if (installation) zeigeInstallation();
 }).catch(e => {
   // Selbstheilung: Seite und Skripte aus zwei Versionen, ein Neuladen holt beides aus derselben
   if (navigator.serviceWorker?.controller && !sessionStorage.getItem("geheilt")) { sessionStorage.setItem("geheilt", "1"); return location.reload(); }
