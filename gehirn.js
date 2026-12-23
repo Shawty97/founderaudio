@@ -6,22 +6,48 @@ const PAUSEN = [1, 3, 7, 21, 60]; // Tage bis zur naechsten Wiederholung
 const TAG = 86400000;
 let gehirn = {buecher: {}, verbindungen: []};
 
+const VORHABEN = /^(Vorhaben|Erledigt): (.+)$/; // steht als Zeile in den Notizen, wandert so mit jeder Sicherung mit
+
+/** Alle Vorhaben aus den Notizen aller Buecher, offene zuerst. */
+const vorhaben = () => katalog.filter(t => st(t).notiz).flatMap(t => st(t).notiz.split("\n").flatMap(zeile => {
+  const m = zeile.match(VORHABEN);
+  return m ? [{t, zeile, text: m[2], fertig: m[1] === "Erledigt"}] : [];
+})).sort((a, b) => a.fertig - b.fertig);
+
+function vorhabenZeile(v) {
+  const kasten = el("input", {type: "checkbox", checked: v.fertig, onchange: async () => {
+    let getauscht = false; // nur die erste gleiche Zeile
+    const notiz = st(v.t).notiz.split("\n").map(z => !getauscht && z === v.zeile ? (getauscht = true, `${v.fertig ? "Vorhaben" : "Erledigt"}: ${v.text}`) : z).join("\n");
+    if (!await speichere(v.t, {notiz})) kasten.checked = v.fertig;
+  }});
+  return el("div", {className: "vorhaben"}, el("label", {}, kasten, el("span", {}, v.text)),
+    el("button", {type: "button", onclick: () => oeffne(v.t)}, `${v.t.titel}, ${v.t.autor}`));
+}
+
+/** Startseite: die ersten drei offenen Vorhaben. */
+function zeichneVorhaben() {
+  const offen = vorhaben().filter(v => !v.fertig);
+  $("vorhaben").replaceChildren(...(offen.length ? [el("section", {className: "vliste"}, el("div", {className: "vkopf"}, el("h2", {}, "Meine Vorhaben"),
+    el("button", {type: "button", onclick: () => { ansicht = "vorhaben"; geheZu("bibliothek"); }}, `Alle (${offen.length})`)), ...offen.slice(0, 3).map(vorhabenZeile))] : []));
+}
+
 const wissen = t => gehirn.buecher[t?.hoeren?.librivox];
 const buchZu = nr => katalog.find(t => t.hoeren?.librivox === Number(nr));
 const einheitBei = (t, kapitel) => wissen(t)?.einheiten.find(e => e.kapitel.includes(kapitel));
 
 /** Ein Kapitel zum Aufklappen. offen = gleich zeigen. */
 function kapitelKarte(t, e, zu, offen) {
-  const vorhaben = el("button", {type: "button", onclick: () => {
+  const steht = st(t).notiz.split("\n").some(z => z.match(VORHABEN)?.[2] === e.tun);
+  const vornehmen = el("button", {type: "button", disabled: steht, onclick: () => {
     const feld = $("notiz");
     feld.value = `${feld.value ? feld.value + "\n" : ""}Vorhaben: ${e.tun}`;
     feld.dispatchEvent(new Event("change"));
-    vorhaben.disabled = true;
-    vorhaben.textContent = "Steht in deinen Notizen";
-  }}, "Nehme ich mir vor");
+    vornehmen.disabled = true;
+    vornehmen.textContent = "Steht in deinen Vorhaben";
+  }}, steht ? "Steht in deinen Vorhaben" : "Nehme ich mir vor");
   return el("details", {open: !!offen, className: "kapitel"}, el("summary", {}, el("strong", {}, e.titel), el("span", {}, e.kern)),
     ...e.ideen.map(i => el("div", {className: "idee"}, el("p", {}, i.idee), el("blockquote", {lang: "en"}, i.beleg))),
-    e.tun && el("div", {className: "tun"}, el("h4", {}, "Heute umsetzen"), el("p", {}, e.tun), vorhaben),
+    e.tun && el("div", {className: "tun"}, el("h4", {}, "Heute umsetzen"), el("p", {}, e.tun), vornehmen),
     el("details", {className: "merkfrage"}, el("summary", {}, e.frage), el("p", {}, e.antwort)),
     el("button", {type: "button", onclick: () => zu(() => springeZu(t, {kapitel: e.kapitel[0], sekunde: 0}))}, symbol("spiel"), "Dieses Kapitel hören"));
 }

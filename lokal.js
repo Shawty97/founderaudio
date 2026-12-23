@@ -60,14 +60,40 @@ async function lokal(pfad, {method = "GET", body} = {}) {
   throw new Error("Nicht gefunden");
 }
 
+const GESICHERT = "founderaudio-gesichert", SPAETER = "founderaudio-spaeter", TAG_MS = 86400000;
+function merkeSicherung() {
+  localStorage.setItem(GESICHERT, String(Date.now()));
+  zeichneSichern();
+}
+
+/** Faellig 7 Tage nach der letzten Sicherung, wenn es Neues gibt. Beim ersten Mal einen Tag, nachdem der erste Eintrag auffaellt. */
+function sicherungFaellig(jetzt = Date.now()) {
+  const zeiten = Object.values(lokalLies()).map(e => Date.parse(e.geaendert)).filter(Number.isFinite), letzte = Number(localStorage.getItem(GESICHERT));
+  if (!zeiten.length) return false;
+  if (!letzte && !localStorage.getItem(SPAETER)) localStorage.setItem(SPAETER, String(jetzt + TAG_MS));
+  if (jetzt < Number(localStorage.getItem(SPAETER))) return false;
+  return !letzte || (jetzt - letzte > 7 * TAG_MS && Math.max(...zeiten) > letzte);
+}
+
+function zeichneSichern() {
+  $("sichern").replaceChildren(...(sicherungFaellig() ? [el("section", {className: "karte"}, el("h2", {}, "Sichere deinen Stand"),
+    el("p", {}, "Hörstand, Notizen und Vorhaben liegen nur auf diesem Gerät. Tippe auf „Jetzt sichern“, dann auf „In Dateien sichern“ und wähle iCloud Drive."),
+    el("div", {className: "urteil"}, el("button", {type: "button", onclick: () => { localStorage.setItem(SPAETER, String(Date.now() + 3 * TAG_MS)); zeichneSichern(); }}, "In 3 Tagen"),
+      el("a", {href: "/api/sicherung", className: "knopf"}, "Jetzt sichern")))] : []));
+}
+navigator.storage?.persist?.().catch(() => {}); // bittet das Geraet, den Stand nicht von selbst zu loeschen
+
 document.addEventListener("click", async e => {
   if (!e.target.closest?.('a[href="/api/sicherung"]')) return;
   e.preventDefault();
   const datei = new File([JSON.stringify(await lokal("/api/sicherung"))], `FounderAudio-Sicherung-${new Date().toISOString().slice(0, 10)}.json`, {type: "application/json"});
-  if (navigator.canShare?.({files: [datei]})) return navigator.share({files: [datei]}).catch(() => {});
+  if (navigator.canShare?.({files: [datei]})) {
+    return navigator.share({files: [datei]}).then(merkeSicherung).catch(f => { if (f.name !== "AbortError") melde("Nicht gesichert: " + f.message); });
+  }
   const url = URL.createObjectURL(datei);
   Object.assign(document.createElement("a"), {href: url, download: datei.name}).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  merkeSicherung();
 });
 if ("serviceWorker" in navigator) {
   let umgeschaltet = false;

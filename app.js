@@ -1,13 +1,13 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", notizen: "Notizen"};
+const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", vorhaben: "Vorhaben", notizen: "Notizen"};
 const EIGENSTAENDIG = typeof lokal === "function"; // App ohne Mac, siehe lokal.js
 if (EIGENSTAENDIG) { delete ANSICHTEN.alle; ANSICHTEN.besitz = "Geladen"; }
 const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null, gehoert: "offen", notiz: "", kapitel: null, sekunde: null};
 const SCHRITT = 100;
 const MB_JE_STUNDE_JE_KBIT = 0.45; // 1 kbit/s * 3600 s / 8 / 1000
 const GLAETTUNG = 250;
-const BEREICHE = {suche: ["beste", "gratis", "alle"], bibliothek: ["naechstes", "merkliste", "besitz", "notizen"]};
+const BEREICHE = {suche: ["beste", "gratis", "alle"], bibliothek: ["naechstes", "merkliste", "besitz", "vorhaben", "notizen"]};
 const REGALE = {U: "Unternehmen aufbauen", G: "Geld und Vermögen", C: "Betrüger und Verbrechen", D: "Disziplin und Gewohnheiten", S: "Strategie", A: "Echte Abenteuer",
   V: "Reden und überzeugen", T: "Erfinder und Technik", R: "Innere Ruhe", F: "Führung", I: "Starke Frauen", N: "Natur und Wissenschaft"};
 let seite = "start", katalog = [], stand = {}, ansicht = "beste", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
@@ -229,11 +229,17 @@ function speicherbedarf(titel) {
 function zeichne() {
   for (const [id, an] of [["s-start", seite === "start"], ["s-berater", seite === "berater"], ["s-listen", !!BEREICHE[seite]]]) $(id).hidden = !an;
   for (const k of document.querySelectorAll("#leiste button")) k.toggleAttribute("aria-current", k.dataset.seite === seite);
-  if (seite === "start") { zeichneWeiter(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
+  if (seite === "start") { zeichneWeiter(); if (EIGENSTAENDIG) zeichneSichern(); zeichneVorhaben(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
   if (seite === "berater") return zeichneBerater();
   $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
   $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
     el("button", {type: "button", "aria-current": k === ansicht ? "page" : null, onclick: () => { ansicht = k; sichtbar = SCHRITT; zeichne(); }}, text)));
+  if (ansicht === "vorhaben") {
+    const alle = vorhaben();
+    for (const id of ["filter", "plan", "speicher", "mehr"]) $(id).hidden = true;
+    $("anzahl").textContent = alle.length ? `${alle.filter(v => !v.fertig).length} offen, ${alle.filter(v => v.fertig).length} erledigt` : "Noch nichts vorgenommen. Tippe bei den Kernideen auf „Nehme ich mir vor“ oder schreibe „Vorhaben: …“ in deine Notizen.";
+    return $("liste").replaceChildren(...alle.map(vorhabenZeile));
+  }
   const liste = auswahl(), eigene = reihe().length;
   $("filter").hidden = ansicht === "naechstes";
   $("nachweis").hidden = ansicht !== "alle";

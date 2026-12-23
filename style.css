@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--grund:#0c1412;--flaeche:#16211d;--hoch:#1f2d28;--linie:#2b3b35;--text:#f3eee2;--leise:#a9b8b0;--messing:#e8b963;--auf-messing:#1c1405;--warn:#f0a48a;
   --buch:ui-serif,"New York",Georgia,serif;--leiste:calc(58px + env(safe-area-inset-bottom));--aus:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--grund);scrollbar-color:var(--linie) transparent;-webkit-text-size-adjust:100%}
+html{background:var(--grund);min-height:calc(100% + env(safe-area-inset-top));scrollbar-color:var(--linie) transparent;-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--text);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 18px) 0 calc(var(--leiste) + 24px);overflow-x:hidden}
 body.mit-player{padding-bottom:calc(var(--leiste) + 100px)}
 body.player-gross{overflow:hidden}
@@ -241,4 +241,17 @@ h4{font:600 17px/1.25 var(--buch);margin:0 0 6px}
 .antworten button{width:100%;justify-content:stretch;justify-items:start;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--linie);padding:14px 0;gap:5px}
 .antworten button>span{font:500 17px/1.4 var(--buch)}
 q{color:var(--leise);font:italic 14px/1.4 var(--buch);quotes:"“" "”"}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--grund);z-index:9}
+/* Vorhaben und Sicherung */
+.vliste{margin-top:30px}
+.vkopf{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vkopf h2{margin:0}
+.vkopf button{background:none;color:var(--messing);padding:8px 0}
+.vorhaben{border-bottom:1px solid var(--linie);padding:8px 0}
+.vorhaben label{display:flex;gap:14px;align-items:flex-start;min-height:44px;padding:8px 0;cursor:pointer}
+.vorhaben input{appearance:none;-webkit-appearance:none;flex:none;width:26px;height:26px;min-height:0;margin:0;padding:0;border:2px solid var(--messing);border-radius:50%;background:none}
+.vorhaben input:checked{background:var(--messing);box-shadow:inset 0 0 0 4px var(--grund)}
+.vorhaben label:has(:checked) span{color:var(--leise);text-decoration:line-through}
+.vorhaben button{background:none;color:var(--leise);font-size:14px;text-align:left;justify-content:flex-start;padding:4px 0 4px 40px;width:100%}
+#sichern .karte{margin:26px 0 0;padding:20px}
+a.knopf{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--messing);color:var(--auf-messing);font-weight:650;text-decoration:none}
+#uhr{position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--grund);z-index:9}
