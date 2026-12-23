@@ -254,4 +254,5 @@ q{color:var(--leise);font:italic 14px/1.4 var(--buch);quotes:"“" "”"}
 .vorhaben button{background:none;color:var(--leise);font-size:14px;text-align:left;justify-content:flex-start;padding:4px 0 4px 40px;width:100%}
 #sichern .karte{margin:26px 0 0;padding:20px}
 a.knopf{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--messing);color:var(--auf-messing);font-weight:650;text-decoration:none}
-#uhr{position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--grund);z-index:9}
+/* mindestens 8px: aeltere Home-Bildschirm-Kacheln melden keinen Randabstand, iOS faerbt den Rand dann nach dieser Leiste */
+#uhr{position:fixed;inset:0 0 auto;height:max(8px,env(safe-area-inset-top));background:var(--grund);z-index:9;pointer-events:none}
