@@ -69,7 +69,7 @@ function verbindung(v, zu = tun => tun()) {
   return el("div", {className: "verbindung"}, el("h4", {}, v.titel), el("p", {}, v.text), ...v.seiten.map(s => {
     const t = buchZu(s.buch);
     return t && el("button", {type: "button", onclick: () => zu(() => setTimeout(() => oeffne(t, s.kapitel)))}, cover(t, 100),
-      el("span", {}, el("strong", {}, t.autor), el("span", {}, s.haltung), el("q", {lang: "en"}, s.beleg)));
+      el("span", {}, el("strong", {}, t.autor), el("span", {}, s.haltung), el("q", {lang: "en"}, s.beleg)), symbol("weiter"));
   }));
 }
 
@@ -109,7 +109,7 @@ const antwortBlock = frage => {
   const gefunden = antworten(frage);
   return gefunden.length && el("section", {className: "antworten"}, el("h2", {}, "Das sagen deine Bücher"), ...gefunden.map(({nr, e, i}) => {
     const t = buchZu(nr);
-    return el("button", {type: "button", onclick: () => oeffne(t, e.kapitel[0])}, el("span", {}, i.idee), el("small", {}, `${t.autor}, „${e.titel}“`));
+    return el("button", {type: "button", onclick: () => oeffne(t, e.kapitel[0])}, el("span", {}, i.idee), el("small", {}, `${t.autor}, „${e.titel}“`), symbol("weiter"));
   }));
 };
 
@@ -151,5 +151,6 @@ fetch("gehirn.json").then(r => { if (!r.ok) throw new Error(r.status); return r.
   gehirn = g;
   await bereit;
   if (player.titel) zeigeWissen();
+  $("b-beispiele").replaceChildren(); // mit Entscheidungen neu aufbauen
   zeichne();
 }).catch(e => console.warn("Buch-Gehirn nicht geladen:", e.message)); // die App laeuft auch ohne

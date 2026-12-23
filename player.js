@@ -53,7 +53,7 @@ function starte(q, sekunde, spielen) {
   $("p-kapitel").value = String(q.nr);
   $("p-kaptext").textContent = `Kapitel ${q.nr + 1} von ${player.kapitel.length} · ${k.titel}`;
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: k.titel, artist: player.titel.autor, album: player.titel.titel,
-    artwork: [{src: new URL(archivBild(player.titel), location.href).href}]});
+    artwork: [{src: new URL(archivBild(player.titel), location.href).href, ...(player.titel.hoeren.cover && {sizes: "480x480", type: "image/jpeg"})}]});
   zeigeWissen();
   zeigeLauf();
   if (spielen) ton.play().catch(e => { if (e.name !== "AbortError") melde("Tippe im Player auf Start."); });

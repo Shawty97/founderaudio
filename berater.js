@@ -85,11 +85,14 @@ function zeichneBerater(neu = false) {
   if (neu) gezeigt = 6;
   const frage = $("b-frage").value.trim();
   $("b-beispiele").hidden = !!frage;
-  if (!$("b-beispiele").childElementCount) $("b-beispiele").append(...BEISPIELE.map(b => el("button", {type: "button", onclick: () => { $("b-frage").value = b; zeichneBerater(true); }}, b)));
+  if (!$("b-beispiele").childElementCount) $("b-beispiele").append(...(gehirn.raete?.length ? [el("h2", {}, "Entscheidungen"), ...gehirn.raete.map(ratZeile), el("h2", {}, "Oder ein Buch finden")] : []), ...BEISPIELE.map(b => el("button", {type: "button", onclick: () => { $("b-frage").value = b; zeichneBerater(true); }}, el("span", {}, b), symbol("weiter"))));
   if (!frage) return $("b-antwort").replaceChildren();
-  const w = verstehe(frage), treffer = berate(w), was = verstanden(w);
+  const raete = findeRaete(frage), w = verstehe(frage), treffer = berate(w), was = verstanden(w);
   $("b-antwort").replaceChildren(...[
+    raete[0] && ratKarte(raete[0], raete[0].frage === frage),
+    raete.length > 1 && el("section", {className: "auchrat"}, el("h2", {}, "Ähnliche Entscheidungen"), ...raete.slice(1, 4).map(ratZeile)),
     antwortBlock(frage),
+    treffer.length > 0 && el("h2", {}, "Bücher dazu"),
     el("p", {className: "verstanden"}, !was.length ? "Das habe ich nicht verstanden. Nenne ein Thema, eine Länge oder ein Buch, das dir gefallen hat."
       : treffer.length ? `Verstanden: ${was.join(", ")}` : `Verstanden: ${was.join(", ")}. Dazu habe ich nichts gefunden. Lass eine Bedingung weg.`),
     el("ol", {className: "buecher"}, ...treffer.slice(0, gezeigt).map(({t, themen}) => zeile(t, themen.length ? `Passt zu ${themen.map(k => THEMEN[k][0]).join(" und ")}` : null))),

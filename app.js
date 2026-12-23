@@ -229,7 +229,7 @@ function speicherbedarf(titel) {
 function zeichne() {
   for (const [id, an] of [["s-start", seite === "start"], ["s-berater", seite === "berater"], ["s-listen", !!BEREICHE[seite]]]) $(id).hidden = !an;
   for (const k of document.querySelectorAll("#leiste button")) k.toggleAttribute("aria-current", k.dataset.seite === seite);
-  if (seite === "start") { zeichneWeiter(); if (EIGENSTAENDIG) zeichneSichern(); zeichneVorhaben(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
+  if (seite === "start") { zeichneWeiter(); zeichneFrage(); if (EIGENSTAENDIG) zeichneSichern(); zeichneVorhaben(); zeichneKarten(); zeichneVerbindung(); return zeichneRegale(); }
   if (seite === "berater") return zeichneBerater();
   $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
   $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
