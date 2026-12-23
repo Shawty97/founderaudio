@@ -30,6 +30,7 @@ async function quelleFuer(nr) {
 function zeigeWissen() {
   const t = player.titel, k = player.kapitel[player.nr];
   $("p-ki").replaceChildren(...[
+    hatText(t) && el("button", {type: "button", onclick: zeigeMitlesen}, symbol("lesen"), "Mitlesen"),
     einheitBei(t, player.nr) && el("button", {type: "button", onclick: () => oeffne(t, player.nr)}, symbol("idee"), "Kernideen"),
     kiLink("Claude fragen", `Ich höre „${t.titel}“ von ${t.autor} und bin bei Kapitel ${player.nr + 1} von ${player.kapitel.length}: „${k.titel}“. `
       + "Fasse mir auf Deutsch kurz zusammen, was bis hierhin wichtig war, ohne vorzugreifen, und nenne 3 Punkte, auf die ich in diesem Kapitel achten soll. Sag ehrlich, wenn du dir bei etwas nicht sicher bist.")].filter(Boolean));
@@ -188,6 +189,7 @@ async function ladeAufsGeraet(t, zeige) {
     navigator.storage?.persist?.().catch(() => {}); // Firefox fragt nach, das Laden wartet nicht darauf
     if (navigator.serviceWorker?.controller) kapitelListen.delete(t.id); // noch einmal durch den Service Worker, damit auch die Kapitelliste offline da ist
     const kapitel = await kapitelVon(t), speicher = await caches.open(SPEICHER);
+    if (hatText(t)) await holeText(t);
     let bytes = 0;
     for (const [i, k] of kapitel.entries()) {
       zeige(`Lädt ${i + 1} von ${kapitel.length}`);

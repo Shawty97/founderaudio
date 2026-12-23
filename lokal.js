@@ -4,7 +4,7 @@ const LOKAL_STAND = "founderaudio-stand";
 const LOKAL_PRUEFUNG = {
   merkliste: v => v === 0 || v === 1, besitz: v => v === 0 || v === 1, geladen: v => v === 0 || v === 1,
   gehoert: v => ["offen", "laeuft", "fertig"].includes(v), notiz: v => typeof v === "string" && v.length <= 20000,
-  geaendert: v => typeof v === "string" && !Number.isNaN(Date.parse(v)),
+  ...Object.fromEntries(["geaendert", "stelle_am"].map(f => [f, v => typeof v === "string" && !Number.isNaN(Date.parse(v))])),
   ...Object.fromEntries(["naechstes", "bytes", "kapitel", "sekunde"].map(f => [f, v => v === null || (Number.isSafeInteger(v) && v >= 0)])),
 };
 const lokalLies = () => JSON.parse(localStorage.getItem(LOKAL_STAND) || "{}");
@@ -51,12 +51,15 @@ async function lokal(pfad, {method = "GET", body} = {}) {
   }
   if (pfad.startsWith("/api/stand/") && method === "PUT") {
     const id = decodeURIComponent(pfad.slice("/api/stand/".length)), alles = lokalLies();
-    const neu = {...LEER, ...alles[id], ...lokalPruefe(JSON.parse(body)), geaendert: new Date().toISOString()};
+    const werte = lokalPruefe(JSON.parse(body)), jetzt = new Date().toISOString();
+    const neu = {...LEER, ...alles[id], ...werte, ...("kapitel" in werte ? {stelle_am: jetzt} : {}), geaendert: jetzt};
     lokalSchreibe({...alles, [id]: neu});
+    dispatchEvent(new Event("standneu"));
     return neu;
   }
   if (pfad === "/api/sicherung") return method === "POST" ? lokalEinlesen(JSON.parse(body))
-    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), stand: lokalLies(), karten: kartenStand()};
+    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), karten: kartenStand(), // stelle_am braucht nur der Abgleich
+      stand: Object.fromEntries(Object.entries(lokalLies()).map(([id, {stelle_am, ...e}]) => [id, e]))};
   throw new Error("Nicht gefunden");
 }
 

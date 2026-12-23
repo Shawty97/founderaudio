@@ -295,7 +295,8 @@ function oeffne(t, kapitel) {
   const gehoert = el("select", {"aria-label": "Hörstand", onchange: e => speichere(t, {gehoert: e.target.value})},
     ...[["offen", "Noch nicht gehört"], ["laeuft", "Höre ich gerade"], ["fertig", "Gehört"]].map(([v, x]) => el("option", {value: v, selected: s.gehoert === v}, x)));
   const notiz = el("textarea", {id: "notiz", value: s.notiz, maxLength: 20000});
-  const sichere = async () => { if (notiz.value !== st(t).notiz) return speichere(t, {notiz: notiz.value}); return true; };
+  let gesichert = s.notiz; // nur eigene Eingaben speichern, sonst ueberschriebe das Feld Aenderungen aus Abgleich oder zweitem Tab
+  const sichere = async () => { if (notiz.value === gesichert) return true; gesichert = notiz.value; const gut = await speichere(t, {notiz: gesichert}); if (!gut) gesichert = null; return gut; };
   notiz.addEventListener("input", () => { clearTimeout(sichere.uhr); sichere.uhr = setTimeout(sichere, 800); });
   notiz.addEventListener("change", sichere);
   const ausgabe = x => el("li", {}, link(x.url, x.titel), ` · ${x.autor_angabe} · ${x.sprache || "Sprache unbekannt"} · `

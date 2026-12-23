@@ -326,3 +326,20 @@ a.knopf{display:flex;align-items:center;justify-content:center;min-height:44px;b
 .kapitelliste .vorbei strong{color:var(--leise);font-weight:500}
 .kapitelliste [aria-current] :is(strong,span){color:var(--messing)}
 .marken+.kapitelliste{margin-top:18px}
+
+/* Abgleich */
+.abgleich{display:grid;gap:12px}
+.abgleich h2{font-size:27px;margin:0 56px 6px 0;padding-top:calc(env(safe-area-inset-top) + 18px)}
+.abgleich .schliessen{position:absolute;right:20px;top:calc(env(safe-area-inset-top) + 10px);margin:0}
+.abgleich output{padding:16px;border-radius:14px;background:var(--flaeche);font:600 19px/1.6 ui-monospace,Menlo,monospace;text-align:center;overflow-wrap:break-word;-webkit-user-select:all;user-select:all}
+.abgleich p,.abgleich h3{margin-bottom:0}
+
+/* Mitlesen */
+#lesen{padding:0}
+.lesekopf{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 20px 12px;background:var(--grund);border-bottom:1px solid var(--linie)}
+.lesekopf h2{margin:0;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lesekopf button{position:static;margin:0;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center}
+.lesetext{max-width:660px;margin:0 auto;padding:22px 22px 45vh;font:400 20px/1.65 var(--buch);color:var(--leise)}
+.lesetext p{margin:0 0 1.1em}
+.lesetext span{cursor:pointer;border-radius:4px;transition:color .2s}
+.lesetext [aria-current]{color:var(--messing)}
