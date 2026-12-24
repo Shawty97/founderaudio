@@ -66,7 +66,7 @@ async function lokal(pfad, {method = "GET", body} = {}) {
   if (pfad === "/api/daten") {
     const [frei, vomAutor] = await Promise.all([lokalDatei("daten.json"), lokalDatei("autoren.json")]);
     autoren = vomAutor;
-    return {katalog: [...frei, ...autoren.buecher.map(autorenBuch), ...eigeneLies().map(eigenesBuch)], stand: lokalLies()};
+    return {katalog: [...frei, ...weitereBuecher()], stand: lokalLies()};
   }
   if (pfad.startsWith("/api/kapitel/")) {
     const id = decodeURIComponent(pfad.slice("/api/kapitel/".length));

@@ -9,38 +9,31 @@ const endung = name => name.split(".").pop().toLowerCase();
 /** Gleicher Titel und Autor ergeben auf jedem Geraet dieselbe ID, damit der Abgleich die Hoerstelle findet. */
 const eigeneId = (titel, autor) => "eigen-" + `${titel} ${autor}`.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
-/** Schlichtes Cover aus Titel und Autor. */
+/** Schlichtes Cover aus Titel und Autor. Jedes Buch behaelt seine Farbe, dieselbe wie in ios/App/Cover.swift. */
+const COVERTOENE = ["#1c594a", "#6b2933", "#21406e", "#70451a", "#4a2e66", "#1a5766"];
 function eigenesCover(titel, autor) {
+  const ton = COVERTOENE[[...titel].reduce((a, z) => a + z.codePointAt(0), 0) % COVERTOENE.length];
   const sauber = x => x.replace(/[<>&"']/g, "");
   const zeilen = sauber(titel).split(/\s+/).reduce((z, w) => ((z[z.length - 1] + " " + w).trim().length > 14 ? [...z, w] : [...z.slice(0, -1), (z[z.length - 1] + " " + w).trim()]), [""]).filter(Boolean).slice(0, 5);
-  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480"><rect width="480" height="480" fill="#1d3a33"/><g fill="#f3ead8" font-family="Georgia,serif" font-weight="bold" font-size="46">${
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480"><rect width="480" height="480" fill="${ton}"/><g fill="#f3ead8" font-family="Georgia,serif" font-weight="bold" font-size="46">${
     zeilen.map((z, i) => `<text x="36" y="${90 + i * 58}">${z.slice(0, 18)}</text>`).join("")}</g><text x="36" y="440" fill="#e5b95c" font-family="Georgia,serif" font-size="26">${sauber(autor).slice(0, 30)}</text></svg>`);
 }
 
 const eigenesBuch = e => ({id: e.id, titel: e.titel, autor: e.autor, kategorie: "Eigene Hörbücher", frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "gratis",
   stunden: e.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {eigen: true, platz: null, kapitel: e.kapitel.length, abrufe: 0, cover: eigenesCover(e.titel, e.autor)}});
 
-/** Hoerbuecher, die der Autor selbst gratis anbietet, und das Regal mit den 12 Buechern (data/autoren.json). */
+/** Deutsche Buecher aus data/autoren.json: manche bietet der Autor selbst gratis an, die uebrigen haben noch keinen Ton. */
 let autoren = {buecher: [], regal: []};
-const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: "Unternehmertum und Unternehmensaufbau", frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
+const DEUTSCH = "Auf Deutsch";
+const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: DEUTSCH, frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
   stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, kbit: 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
+const offenesBuch = r => ({id: eigeneId(r.titel, r.autor), titel: r.titel, autor: r.autor, kategorie: DEUTSCH, frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "offen", cover: eigenesCover(r.titel, r.autor)});
 
-function zeigeZwoelf() {
-  $("zwoelf")?.remove();
-  const d = el("dialog", {id: "zwoelf"}), im = r => katalog.find(t => t.id === eigeneId(r.titel, r.autor)) || katalog.find(t => t.hoeren?.seite && t.titel === r.titel);
-  const zeile12 = r => {
-    const t = im(r), wahl = tonWahl(f => { d.close(); zeigeEigenes(f, r); });
-    return el("li", {}, el("strong", {}, r.titel), el("span", {className: "leise"}, r.autor), el("div", {className: "knoepfe"}, ...(t
-      ? [el("button", {type: "button", className: "hoeren", onclick: () => { d.close(); hoere(t); }}, symbol("spiel"), "Hören"), el("button", {type: "button", onclick: () => { d.close(); oeffne(t); }}, "Zum Buch")]
-      : [el("label", {className: "datei"}, "Datei hinzufügen", wahl), r.link ? link(r.link, "Hörbuch bei Apple") : el("span", {className: "leise"}, "Kein Hörbuch gefunden")])));
-  };
-  const da = autoren.regal.filter(im).length;
-  d.append(el("div", {className: "abgleich"}, el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: () => d.close()}, symbol("zu")), el("h2", {}, "Das 12er-Regal"),
-    el("p", {className: "leise"}, `${da} von ${autoren.regal.length} hier hörbar. Für die anderen war keine legale Gratis-Fassung zu finden. Hast du ein Hörbuch als MP3 oder M4B ohne Kopierschutz, füge es hinzu, dann läuft es hier. Käufe bei Apple oder Audible sind geschützt und laufen nur dort.`),
-    el("ul", {className: "zwoelf"}, ...[...autoren.regal].sort((a, b) => !!im(b) - !!im(a)).map(zeile12))));
-  d.onclose = () => { if (location.hash === "#zwoelf") history.replaceState(null, "", location.pathname + location.search); d.remove(); };
-  document.body.append(d);
-  d.showModal();
+/** Alle Buecher neben dem LibriVox-Katalog, hoerbare zuerst. Eine eigene Datei ersetzt den Eintrag ohne Ton. */
+function weitereBuecher() {
+  const offen = autoren.regal.filter(r => !autoren.buecher.some(b => b.titel === r.titel)).map(offenesBuch), deutsch = new Set(offen.map(t => t.id));
+  const eigene = eigeneLies().map(eigenesBuch).map(t => deutsch.has(t.id) ? {...t, kategorie: DEUTSCH} : t), da = new Set(eigene.map(t => t.id));
+  return [...autoren.buecher.map(autorenBuch), ...eigene, ...offen.filter(t => !da.has(t.id))];
 }
 
 /** Laenge einer Datei, 0 wenn der Browser sie nicht nennt. Wirft, wenn er sie nicht abspielen kann. */
@@ -69,8 +62,8 @@ async function nimmEigenes(dateien, titel, autor, zeige) {
     }
     const e = {id, titel, autor, kapitel};
     eigeneSchreibe([...eigeneLies(), e]);
-    const t = eigenesBuch(e);
-    katalog = [...katalog, t];
+    const t = weitereBuecher().find(x => x.id === id);
+    katalog = [...katalog.filter(x => x.id !== id), t];
     await speichere(t, {geladen: 1, bytes});
     return t;
   } catch (f) {
@@ -126,9 +119,9 @@ function tonWahl(tun) {
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!window.caches) return;
-  $("anzahl").before(el("div", {className: "knoepfe", id: "eigenes-leiste"}, el("button", {type: "button", id: "zwoelf-auf", onclick: zeigeZwoelf}, "Das 12er-Regal"),
-    el("label", {className: "datei", id: "eigenes-neu"}, "Eigenes Hörbuch hinzufügen", tonWahl(f => zeigeEigenes(f)))));
-  const perLink = () => { if (location.hash === "#zwoelf") bereit.then(zeigeZwoelf); };
+  $("anzahl").before(el("div", {className: "knoepfe", id: "eigenes-leiste"}, el("label", {className: "datei", id: "eigenes-neu"}, "Eigenes Hörbuch hinzufügen", tonWahl(f => zeigeEigenes(f)))));
+  // Der alte Link auf das Regal fuehrt zu denselben Buechern im Katalog.
+  const perLink = () => { if (location.hash === "#zwoelf") bereit.then(() => { geheZu("suche"); ansicht = "gratis"; $("kategorie").value = DEUTSCH; zeichne(); }); };
   perLink();
   addEventListener("hashchange", perLink);
 });

@@ -76,7 +76,7 @@ async function speichere(t, werte) {
   }
 }
 
-const reihe = () => katalog.filter(t => st(t).naechstes != null).sort((a, b) => st(a).naechstes - st(b).naechstes);
+const reihe = () => katalog.filter(t => st(t).naechstes != null && t.hoerbuch !== "offen").sort((a, b) => st(a).naechstes - st(b).naechstes);
 
 function auswahl() {
   if (ansicht === "naechstes") {
@@ -86,8 +86,10 @@ function auswahl() {
   const worte = einfach($("suche").value).split(/\s+/).filter(Boolean);
   const kat = $("kategorie").value, nachweis = $("nachweis").value;
   const ende = (a, b, f, auf) => f(a) == null ? (f(b) == null ? 0 : 1) : f(b) == null ? -1 : auf ? f(a) - f(b) : f(b) - f(a);
+  // Wer sucht, sieht deutsche und eigene Buecher zuerst, sonst stehen sie am Ende.
+  const beliebt = t => t.hoeren?.librivox ? t.hoeren.abrufe : (worte.length ? Infinity : 0) || (t.hoeren ? -1 : -2);
   const regeln = {
-    rang: (a, b) => ansicht === "beste" ? a.hoeren.platz - b.hoeren.platz : ansicht === "gratis" ? b.hoeren.abrufe - a.hoeren.abrufe : a.rang - b.rang || a.kategorie.localeCompare(b.kategorie),
+    rang: (a, b) => ansicht === "beste" ? a.hoeren.platz - b.hoeren.platz : ansicht === "gratis" ? beliebt(b) - beliebt(a) : a.rang - b.rang || a.kategorie.localeCompare(b.kategorie),
     titel: (a, b) => a.titel.localeCompare(b.titel),
     sterne: (a, b) => ende(a, b, t => t.audible?.sterne) || ende(a, b, t => t.audible?.stimmen),
     belastbar: (a, b) => ende(a, b, belastbar),
@@ -99,7 +101,7 @@ function auswahl() {
     const text = einfach(`${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`);
     return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat)
       && (["beste", "gratis"].includes(ansicht) || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
-      && (ansicht !== "gratis" || (t.hoeren && (!t.hoeren.eigen || worte.length))) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || !t.hoeren)
+      && (ansicht !== "gratis" || (t.hoeren || t.hoerbuch === "offen")) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || (!t.hoeren && t.hoerbuch !== "offen"))
       && (ansicht !== "alle" || !nachweis || (t.hoerbuch === "belegt") === (nachweis === "belegt"))
       && (ansicht !== "merkliste" || st(t).merkliste) && (ansicht !== "besitz" || st(t).besitz || st(t).geladen);
   }).sort(regeln[$("sortierung").value]);
@@ -122,7 +124,7 @@ function sterne(t) {
 }
 
 function cover(t, prozent) {
-  const url = t.ausgaben[0]?.cover || (t.hoeren && archivBild(t, prozent));
+  const url = t.ausgaben[0]?.cover || (t.hoeren && archivBild(t, prozent)) || t.cover;
   return url ? el("img", {className: "cover", src: url.replace("100x100", "200x200"), alt: "", loading: "lazy"}) : el("span", {className: "cover"});
 }
 
@@ -160,7 +162,7 @@ function zeile(t, grund, extra) {
       el("span", {}, el("strong", {}, t.titel), el("small", {}, angaben.join(" · ")),
         (t.hoeren?.warum || t.frage) && el("span", {className: "warum"}, t.hoeren?.warum || t.frage),
         grund && el("span", {className: "grund"}, grund),
-        t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
+        t.hoerbuch === "offen" ? el("small", {}, "Noch ohne Ton") : t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
     extra, hoerKnopf(t));
 }
 
@@ -276,7 +278,7 @@ function zeichne() {
     ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
     : ansicht === "alle" ? `${zahl(liste.length)} Titel, die es nicht legal gratis gibt. Nur als Wunschliste.`
     : ansicht === "beste" ? `${zahl(liste.length)} Klassiker, Englisch, kostenlos. Auswahl von Claude.`
-    : ansicht === "gratis" ? `${zahl(liste.length)} ganze Sachhörbücher, Englisch, kostenlos.`
+    : ansicht === "gratis" ? `${zahl(liste.length)} ${$("kategorie").value || $("suche").value.trim() ? "Bücher" : "Sachbücher, fast alle Englisch und kostenlos"}.`
     : liste.length ? `${liste.length} Titel` : ansicht === "merkliste" ? "Noch nichts gemerkt. Öffne ein Buch und tippe auf „Merken“."
     : ansicht === "notizen" ? "Noch keine Notizen. Öffne einen Titel und beantworte die Frage zum Buch."
     : EIGENSTAENDIG ? "Noch nichts geladen. Öffne ein Buch und tippe auf „Offline laden“, am besten im WLAN."
@@ -315,6 +317,7 @@ function oeffne(t, kapitel) {
     + `${x.ungekuerzt ? "ungekürzt" : "gekürzt oder ungekürzt: unbekannt"} · ${x.shop}`
     + (x.preis > 0 ? ` · ${zahl(x.preis, 2)} ${x.waehrung}` : ""));
   const d = $("detail");
+  const offen = t.hoerbuch === "offen"; // steht im Katalog, hat aber noch keinen Ton
   const zu = async tun => { if (await sichere()) { d.close(); tun(); } };
   d.replaceChildren(el("div", {},
     el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: async () => { if (await sichere()) d.close(); }}, symbol("zu")),
@@ -322,7 +325,9 @@ function oeffne(t, kapitel) {
       el("h2", {id: "d-titel", tabIndex: -1, autofocus: true}, t.titel), el("p", {}, t.autor), el("p", {className: "leise"}, [t.jahr, laenge(t), t.hoeren && `${t.hoeren.kapitel} Kapitel`].filter(Boolean).join(" · ")),
       hoererText(t) && el("p", {className: "leise"}, hoererText(t))),
     t.hoeren && el("button", {type: "button", className: "hoeren breit", onclick: () => { d.close(); hoere(t); }}, symbol("spiel"), s.kapitel != null ? `Weiter ab Kapitel ${s.kapitel + 1}` : "Hören"),
-    el("div", {className: "taten"}, haken("naechstes", "Als Nächstes", "reihe", hinten, null), haken("merkliste", "Merken", "merken"), t.hoeren && EIGENSTAENDIG && geraeteKnopf(t)),
+    offen && el("label", {className: "datei hoeren breit"}, "Hörbuch hinzufügen", tonWahl(f => { d.close(); zeigeEigenes(f, t); })),
+    offen && el("p", {className: "leise"}, "Hast du das Hörbuch als MP3 oder M4B? Füge es hinzu, dann läuft es hier wie jedes andere."),
+    el("div", {className: "taten"}, !offen && haken("naechstes", "Als Nächstes", "reihe", hinten, null), haken("merkliste", "Merken", "merken"), t.hoeren && EIGENSTAENDIG && geraeteKnopf(t)),
     t.hoeren?.warum && el("p", {className: "worum"}, t.hoeren.warum),
     themenVon(t) && el("div", {className: "themen"}, ...[...themenVon(t)].map(k => el("button", {type: "button", onclick: async () => {
       if (!await sichere()) return;
@@ -342,15 +347,15 @@ function oeffne(t, kapitel) {
     el("h3", {}, "Mein Stand"), el("div", {className: "knoepfe"}, !EIGENSTAENDIG && haken("besitz", "Besitze ich"), !EIGENSTAENDIG && haken("geladen", "Auf Festplatte"), gehoert),
     s.bytes && el("p", {className: "leise"}, `Gemessen: ${zahl(s.bytes / 1e6)} MB`),
     el("h3", {}, el("label", {htmlFor: "notiz"}, "Notizen")), notiz,
-    t.hoerbuch !== "gratis" && el("h3", {}, "Ausgaben zum Kaufen"),
+    t.hoerbuch !== "gratis" && !offen && el("h3", {}, "Ausgaben zum Kaufen"),
     t.audible && el("p", {}, link(t.audible.url, "Audible"), ` · ${dauer(t)}, ungekürzt, ${t.audible.sprache} · gelesen von ${t.audible.sprecher}`,
       el("br"), `${sterne(t)}. Geprüft ${datum(t.audible.stand)}.`),
-    t.hoerbuch === "gratis" ? null : t.ausgaben.length ? el("ul", {}, ...t.ausgaben.slice(0, 8).map(ausgabe)) : el("p", {}, t.hoerbuch === "nur_kurz" ? "Bei Apple Books (US, DE) nur gekürzt gefunden." : t.geprueft ? "Kein Treffer bei Apple Books (US, DE). Das heißt nicht, dass es kein Hörbuch gibt." : "Apple Books konnte nicht geprüft werden."),
+    t.hoerbuch === "gratis" || offen ? null : t.ausgaben.length ? el("ul", {}, ...t.ausgaben.slice(0, 8).map(ausgabe)) : el("p", {}, t.hoerbuch === "nur_kurz" ? "Bei Apple Books (US, DE) nur gekürzt gefunden." : t.geprueft ? "Kein Treffer bei Apple Books (US, DE). Das heißt nicht, dass es kein Hörbuch gibt." : "Apple Books konnte nicht geprüft werden."),
     t.geprueft && el("p", {className: "leise"}, `Apple Books geprüft ${datum(t.geprueft)}. Sprache aus der Beschreibung erkannt. Sprecher und Laufzeit nennt Apple hier nicht. Verfügbarkeit in Zypern offen.`),
     t.deutsch?.length > 0 && el("div", {}, el("h3", {}, "Auf Deutsch"), el("ul", {}, ...t.deutsch.slice(0, 4).map(ausgabe))),
     t.gratis && !t.hoeren && el("p", {}, link(t.gratis, "LibriVox-Aufnahme"), " Rechte in der EU nicht geklärt, deshalb hier nicht abspielbar."),
-    !t.hoeren && el("h3", {}, "Suchen und Quellen"),
-    !t.hoeren && el("div", {className: "links"}, link("https://libro.fm/search?q=" + suche, "Libro.fm (ohne Kopierschutz)"), link("https://www.audible.com/search?keywords=" + suche, "Audible"),
+    !t.hoeren && !offen && el("h3", {}, "Suchen und Quellen"),
+    !t.hoeren && !offen && el("div", {className: "links"}, link("https://libro.fm/search?q=" + suche, "Libro.fm (ohne Kopierschutz)"), link("https://www.audible.com/search?keywords=" + suche, "Audible"),
       t.metadaten_url && link(t.metadaten_url, "Open Library"))));
   d.oncancel = e => { e.preventDefault(); sichere().then(ok => ok && d.close()); };
   d.onclose = () => d.replaceChildren(); // stoppt die Hoerprobe
@@ -400,7 +405,7 @@ const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
     $(feld).value = localStorage.getItem(feld) || (feld === "minuten" ? "60" : "1");
     $(feld).addEventListener("input", () => { localStorage.setItem(feld, $(feld).value); zeichne(); });
   }
-  $("kategorie").append(...[...new Set(katalog.map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
+  $("kategorie").append(...[...new Set([...katalog.filter(t => t.hoerbuch === "offen" || t.hoeren?.seite), ...katalog].map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
   zeichne();
   const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
   if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen
