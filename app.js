@@ -8,6 +8,8 @@ const $ = id => document.getElementById(id);
 const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", vorhaben: "Vorhaben", notizen: "Notizen"};
 const EIGENSTAENDIG = typeof lokal === "function"; // App ohne Mac, siehe lokal.js
 if (EIGENSTAENDIG) { delete ANSICHTEN.alle; ANSICHTEN.besitz = "Geladen"; }
+/** Fuer die Suche: Buecher und Tastatur mischen gerade und runde Zeichen (don't, don’t). */
+const einfach = text => text.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”„]/g, '"');
 const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null, gehoert: "offen", notiz: "", kapitel: null, sekunde: null};
 const SCHRITT = 100;
 const MB_JE_STUNDE_JE_KBIT = 0.45; // 1 kbit/s * 3600 s / 8 / 1000
@@ -79,7 +81,7 @@ function auswahl() {
     const eigene = reihe();
     return eigene.length ? eigene : katalog.filter(t => t.hoeren?.platz).sort((a, b) => a.hoeren.platz - b.hoeren.platz).slice(0, 20);
   }
-  const worte = $("suche").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const worte = einfach($("suche").value).split(/\s+/).filter(Boolean);
   const kat = $("kategorie").value, nachweis = $("nachweis").value;
   const ende = (a, b, f, auf) => f(a) == null ? (f(b) == null ? 0 : 1) : f(b) == null ? -1 : auf ? f(a) - f(b) : f(b) - f(a);
   const regeln = {
@@ -92,7 +94,7 @@ function auswahl() {
     neu: (a, b) => ende(a, b, t => t.jahr),
   };
   return katalog.filter(t => {
-    const text = `${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`.toLowerCase();
+    const text = einfach(`${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`);
     return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat)
       && (["beste", "gratis"].includes(ansicht) || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
       && (ansicht !== "gratis" || t.hoeren) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || !t.hoeren)

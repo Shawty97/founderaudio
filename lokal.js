@@ -32,15 +32,26 @@ async function lokalDatei(pfad, versuche = 3) {
   return lokalDatei(pfad, versuche - 1);
 }
 
-/** Fuehrt eine Sicherung zusammen, je Buch gewinnt der neuere Eintrag. Geladene Dateien wandern nicht mit. */
+/** Aeltere Sicherungen nennen keine Zeit der Hoerstelle. Dann gilt die Stelle, die weiter hinten im Buch liegt. */
+function mitStelle(hier, dort, zeit) {
+  if (typeof zeit === "string" && !Number.isNaN(Date.parse(zeit))) return [hier, {...dort, stelle_am: zeit}];
+  if (hier?.kapitel == null) return [hier, dort];
+  const weiter = dort.kapitel != null && (dort.kapitel - hier.kapitel || (dort.sekunde ?? 0) - (hier.sekunde ?? 0)) > 0;
+  const {kapitel, sekunde, stelle_am} = weiter ? {...dort, stelle_am: dort.geaendert} : hier, stelle = {kapitel, sekunde, stelle_am};
+  return [{...hier, ...stelle}, {...dort, ...stelle}];
+}
+
+/** Fuehrt eine Sicherung zusammen, je Buch nach den Regeln des Abgleichs, damit keine Notiz und keine Hoerstelle verloren geht. Geladene Dateien wandern nicht mit. */
 function lokalEinlesen(daten) {
   if (daten?.format !== "founderaudio-stand-1" || !daten.stand || typeof daten.stand !== "object") throw new Error("Keine FounderAudio-Sicherung");
   const vorher = lokalLies();
-  const neu = Object.fromEntries(Object.entries(daten.stand).filter(([id, e]) => {
+  const neu = Object.fromEntries(Object.entries(daten.stand).map(([id, e]) => {
     lokalPruefe(e);
     if (!e.geaendert) throw new Error(`Zeitangabe fehlt: ${id}`);
-    return !vorher[id] || Date.parse(e.geaendert) > Date.parse(vorher[id].geaendert);
-  }).map(([id, e]) => [id, {...e, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}]));
+    const alt = vorher[id]?.geaendert ? vorher[id] : null, [hier, dort] = mitStelle(alt, e, daten.stellen?.[id]);
+    const eins = fuehreBuch({}, hier, dort), wie = b => fuehreBuch({}, b, b);
+    return alt && gleich(wie(eins), wie(alt)) ? null : [id, {...LEER, ...eins, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}];
+  }).filter(Boolean));
   lokalSchreibe({...vorher, ...neu});
   if (daten.karten && typeof daten.karten === "object") { // Merkfragen: je Karte gewinnt die hoehere Stufe
     const da = JSON.parse(localStorage.getItem(KARTEN) || "{}");
@@ -67,7 +78,8 @@ async function lokal(pfad, {method = "GET", body} = {}) {
   }
   if (pfad === "/api/sicherung") return method === "POST" ? lokalEinlesen(JSON.parse(body))
     : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), karten: kartenStand(), hoerzeit: fuehreHoerzeit(hoerzeit()), // stelle_am braucht nur der Abgleich
-      stand: Object.fromEntries(Object.entries(lokalLies()).map(([id, {stelle_am, ...e}]) => [id, e]))};
+      stand: Object.fromEntries(Object.entries(lokalLies()).map(([id, {stelle_am, ...e}]) => [id, e])),
+      stellen: Object.fromEntries(Object.entries(lokalLies()).filter(([, e]) => e.stelle_am).map(([id, e]) => [id, e.stelle_am]))};
   throw new Error("Nicht gefunden");
 }
 

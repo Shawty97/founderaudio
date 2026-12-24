@@ -42,9 +42,9 @@ async function frageZurStelle() {
 
 /** Findet Woerter im gesprochenen Text des ganzen Buchs. */
 function sucheImText(kapitel, frage) {
-  const wort = frage.trim().toLowerCase();
+  const wort = einfach(frage.trim());
   if (wort.length < 3) return [];
-  return kapitel.flatMap((k, nr) => k.flat().flatMap(([s, satz]) => satz.toLowerCase().includes(wort) ? [{nr, s, satz}] : []));
+  return kapitel.flatMap((k, nr) => k.flat().flatMap(([s, satz]) => einfach(satz).includes(wort) ? [{nr, s, satz}] : []));
 }
 function zeigeTreffer(kapitel, frage) {
   const alle = sucheImText(kapitel, frage), d = $("lesen");

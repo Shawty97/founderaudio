@@ -68,7 +68,7 @@ function pruefeFremd(daten) {
   return daten;
 }
 
-/** Schreibt den gemeinsamen Stand auf dieses Geraet. Ein pausiertes Buch springt an die neue Stelle. */
+/** Schreibt den gemeinsamen Stand auf dieses Geraet. Ein pausiertes oder gerade erst fortgesetztes Buch springt an die neue Stelle. */
 function uebernimmAbgleich(neu) {
   const vorher = lokalLies();
   lokalSchreibe({...vorher, ...Object.fromEntries(Object.entries(neu.stand).map(([id, e]) => [id, {...LEER, ...e, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}]))});
@@ -77,7 +77,8 @@ function uebernimmAbgleich(neu) {
   stand = lokalLies();
   zeichne();
   const t = player.titel, a = t && vorher[t.id], b = t && stand[t.id];
-  if (t && ton.paused && b && (a?.kapitel !== b.kapitel || a?.sekunde !== b.sekunde)) { player.titel = null; hoere(t, false); }
+  const spielt = !ton.paused;
+  if (t && (!spielt || player.fortgesetzt) && b && (a?.kapitel !== b.kapitel || a?.sekunde !== b.sekunde)) { player.titel = null; hoere(t, spielt); }
 }
 
 async function abgleichRuf(id, zusatz = "", optionen = {}) {
@@ -129,8 +130,14 @@ async function verbinde(code, neu) {
   const {id} = await schluesselAus(code), online = await abgleichRuf(id);
   if (!neu && online.status === 404) throw new Error("Zu diesem Code liegt nichts online. Prüfe ihn auf Tippfehler");
   abgleichSchreibe({code, version: 0, basis: null});
-  await einAbgleich().catch(e => { abgleichSchreibe(null); throw e; });
-  abgleichMeldung = "Verbunden.";
+  try {
+    await einAbgleich();
+    abgleichMeldung = "Verbunden.";
+  } catch (e) {
+    // Ohne Netz kann der neue Code schon angekommen sein und den Platz belegen, dann darf er nicht verloren gehen
+    if (!neu || e.message !== "Kein Netz") { abgleichSchreibe(null); throw e; }
+    abgleichMeldung = "Der Code ist angelegt. Abgeglichen wird, sobald das Netz wieder da ist.";
+  }
 }
 
 function zeigeAbgleich() {
@@ -168,6 +175,7 @@ if (ABGLEICH_URL) {
   bereit.then(gleicheAb);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) gleicheAb(); });
   addEventListener("online", gleicheAb);
+  ton.addEventListener("play", gleicheAb);
   ton.addEventListener("pause", gleicheAb); // sofort, iOS haelt die App gleich danach an
   addEventListener("standneu", () => { if (ton.paused) planeAbgleich(); }); // beim Hoeren reicht der Takt unten
   ton.addEventListener("timeupdate", () => { if (Date.now() - abgleichZuletzt > ABGLEICH_ALLE_MS) gleicheAb(); });

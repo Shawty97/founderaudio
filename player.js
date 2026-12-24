@@ -5,7 +5,7 @@ const SPEICHER = "buecher";
 const VORLAUF_S = 600;
 const RUECKWEG_S = 30;
 const SATZ_MAX = 160;
-const player = {titel: null, kapitel: [], nr: 0, wahl: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafRest: 0, takt: 0, schlafKapitel: false, pausiert: 0, beruehrt: false};
+const player = {titel: null, kapitel: [], nr: 0, wahl: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafRest: 0, takt: 0, schlafKapitel: false, pausiert: 0, beruehrt: false, fortgesetzt: false};
 const ton = $("ton");
 
 const uhrzeit = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s) % 60].map(x => String(x).padStart(2, "0")).join(":");
@@ -40,7 +40,7 @@ function zeigeWissen() {
 
 async function sichereHoerstand(beimVerlassen = false) {
   if (!player.titel || !player.kapitel.length || !player.beruehrt) return; // nur bereitgelegt zaehlt nicht als gehoert
-  player.gesichert = Date.now();
+  Object.assign(player, {gesichert: Date.now(), fortgesetzt: false});
   const id = player.titel.id, werte = {kapitel: player.nr, sekunde: Math.floor(stelle())};
   stand = {...stand, [id]: {...LEER, ...stand[id], ...werte, geaendert: new Date().toISOString()}};
   if (!beimVerlassen && seite === "start") zeichneWeiter();
@@ -113,7 +113,8 @@ async function hoere(t, spielen = true) {
     document.body.classList.add("mit-player");
     const s = st(t);
     player.pausiert = s.sekunde ? Date.parse(s.geaendert) || 0 : 0;
-    const zuEnde = s.kapitel >= kapitel.length - 1 && s.sekunde > kapitel[kapitel.length - 1].sekunden - 10; // dann von vorn
+    const dauer = kapitel[kapitel.length - 1].sekunden; // 0 heisst: LibriVox nennt keine Laenge
+    const zuEnde = s.kapitel >= kapitel.length - 1 && dauer > 0 && s.sekunde > dauer - 10; // dann von vorn
     await ladeKapitel(zuEnde ? 0 : Math.min(s.kapitel ?? 0, kapitel.length - 1), zuEnde ? 0 : Math.max(0, (s.sekunde ?? 0) - (spielen ? rueckschritt(player.pausiert) : 0)), spielen);
     if (spielen) $("meldung").hidden = true;
   } catch (e) {
@@ -294,7 +295,16 @@ for (const art of ["play", "pause"]) ton.addEventListener(art, () => {
   player.takt = Date.now();
   $("p-start").setAttribute("aria-label", ton.paused ? "Abspielen" : "Pause");
 });
-ton.addEventListener("playing", () => { tonFrei = player.beruehrt = true; sichereHoerstand(); });
+ton.addEventListener("play", () => { player.fortgesetzt = true; });
+ton.addEventListener("playing", () => {
+  tonFrei = player.beruehrt = true;
+  if (!player.titel) return;
+  const s = st(player.titel);
+  if (s.gehoert === "fertig") speichere(player.titel, {gehoert: "laeuft"}); // wieder angefangen, sonst fehlt es unter Weiterhoeren
+  // Nur fortgesetzt: noch nicht neu merken. Meldet der Abgleich gleich eine neuere Stelle vom anderen Geraet, gilt die.
+  if (player.fortgesetzt && s.kapitel === player.nr && Math.abs(stelle() - s.sekunde) < 60) player.gesichert = Date.now();
+  else sichereHoerstand();
+});
 ton.addEventListener("pause", () => { if (!ton.ended) sichereHoerstand(); });
 ton.addEventListener("ended", async () => {
   const schlafen = player.schlafKapitel;
