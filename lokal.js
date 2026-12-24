@@ -63,9 +63,15 @@ function lokalEinlesen(daten) {
 }
 
 async function lokal(pfad, {method = "GET", body} = {}) {
-  if (pfad === "/api/daten") return {katalog: await lokalDatei("daten.json"), stand: lokalLies()};
+  if (pfad === "/api/daten") {
+    const [frei, vomAutor] = await Promise.all([lokalDatei("daten.json"), lokalDatei("autoren.json")]);
+    autoren = vomAutor;
+    return {katalog: [...frei, ...autoren.buecher.map(autorenBuch), ...eigeneLies().map(eigenesBuch)], stand: lokalLies()};
+  }
   if (pfad.startsWith("/api/kapitel/")) {
     const id = decodeURIComponent(pfad.slice("/api/kapitel/".length));
+    const eigenes = [...autoren.buecher, ...eigeneLies()].find(e => e.id === id);
+    if (eigenes) return eigenes.kapitel;
     return lokalDatei(`kapitel/${katalog.find(t => t.id === id).hoeren.librivox}.json`);
   }
   if (pfad.startsWith("/api/stand/") && method === "PUT") {

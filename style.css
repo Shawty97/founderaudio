@@ -361,3 +361,10 @@ a.knopf{display:flex;align-items:center;justify-content:center;min-height:44px;b
 .lesetext p{margin:0 0 1.1em}
 .lesetext span{cursor:pointer;border-radius:4px;transition:color .2s}
 .lesetext [aria-current]{color:var(--messing)}
+
+/* Eigene Hoerbuecher und 12er-Regal */
+#eigenes-leiste{margin:14px 0}
+.zwoelf{list-style:none;margin:0;padding:0}
+.zwoelf li{display:grid;gap:4px;padding:16px 0;border-top:1px solid var(--linie)}
+.zwoelf strong{font:600 18px/1.3 var(--buch)}
+.zwoelf .knoepfe{align-items:center;margin-top:8px}

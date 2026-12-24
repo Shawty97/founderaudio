@@ -37,6 +37,8 @@ function el(tag, eig = {}, ...kinder) {
   return e;
 }
 
+const link = (url, text) => el("a", {href: url, target: "_blank", rel: "noopener noreferrer"}, text);
+
 function symbol(name) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
   s.setAttribute("class", "symbol");
@@ -97,7 +99,7 @@ function auswahl() {
     const text = einfach(`${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`);
     return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat)
       && (["beste", "gratis"].includes(ansicht) || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
-      && (ansicht !== "gratis" || t.hoeren) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || !t.hoeren)
+      && (ansicht !== "gratis" || (t.hoeren && (!t.hoeren.eigen || worte.length))) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || !t.hoeren)
       && (ansicht !== "alle" || !nachweis || (t.hoerbuch === "belegt") === (nachweis === "belegt"))
       && (ansicht !== "merkliste" || st(t).merkliste) && (ansicht !== "besitz" || st(t).besitz || st(t).geladen);
   }).sort(regeln[$("sortierung").value]);
@@ -231,8 +233,9 @@ function geheZu(ziel) {
 for (const k of document.querySelectorAll("#leiste button")) k.addEventListener("click", () => geheZu(k.dataset.seite));
 
 function geraeteKnopf(t) {
-  const knopf = el("button", {type: "button"}, symbol("laden"), st(t).geladen ? "Vom Gerät löschen" : `Offline (${zahl(t.stunden * 64 * MB_JE_STUNDE_JE_KBIT)} MB)`);
+  const knopf = el("button", {type: "button"}, symbol("laden"), st(t).geladen ? "Vom Gerät löschen" : `Offline (${zahl(t.stunden * (t.hoeren.kbit || 64) * MB_JE_STUNDE_JE_KBIT)} MB)`);
   knopf.onclick = async () => {
+    if (t.hoeren.eigen) return void await loescheEigenes(t);
     const drauf = st(t).geladen;
     knopf.disabled = true;
     const ok = drauf ? await entferneVomGeraet(t) : await ladeAufsGeraet(t, text => { knopf.textContent = text; });
@@ -293,7 +296,6 @@ function zeichne() {
 
 function oeffne(t, kapitel) {
   const s = st(t), a = t.ausgaben[0], suche = encodeURIComponent(`${t.titel.split(":")[0]} ${t.autor}`);
-  const link = (url, text) => el("a", {href: url, target: "_blank", rel: "noopener noreferrer"}, text);
   const haken = (feld, text, bild, ein = () => 1, aus = 0) => {
     const k = el("button", {type: "button", "aria-pressed": String(feld === "naechstes" ? s.naechstes != null : !!s[feld])}, bild && symbol(bild), text);
     k.onclick = async () => {
@@ -334,7 +336,7 @@ function oeffne(t, kapitel) {
     lesezeichen(t).length > 0 && el("div", {}, el("h3", {}, "Lesezeichen"), el("div", {className: "marken"}, ...lesezeichen(t).map(m =>
       el("button", {type: "button", onclick: async () => { if (!await sichere()) return; d.close(); springeZu(t, m); }}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${m.zeit}`, el("small", {}, m.name))))),
     t.hoeren && aehnliche(t, 8).length > 0 && regal("Ähnliche Bücher", aehnliche(t, 8).map(x => kachel(x, async () => { if (await sichere()) { d.close(); setTimeout(() => oeffne(x)); } }))),
-    t.hoeren && el("p", {className: "leise"}, "LibriVox, gelesen von Freiwilligen" + (t.hoeren.uebersetzer ? `, übersetzt von ${t.hoeren.uebersetzer}` : "") + ". ", link(t.hoeren.archiv, "Dateien zum Mitnehmen"), " · ", link(t.hoeren.url, "LibriVox")),
+    t.hoeren?.eigen ? el("p", {className: "leise"}, "Deine eigene Datei. Sie liegt nur auf diesem Gerät.") : t.hoeren?.seite ? el("p", {className: "leise"}, "Auf Deutsch, vom Autor selbst kostenlos als Podcast angeboten. ", link(t.hoeren.seite, "Seite des Autors")) : t.hoeren && el("p", {className: "leise"}, "LibriVox, gelesen von Freiwilligen" + (t.hoeren.uebersetzer ? `, übersetzt von ${t.hoeren.uebersetzer}` : "") + ". ", link(t.hoeren.archiv, "Dateien zum Mitnehmen"), " · ", link(t.hoeren.url, "LibriVox")),
     !t.hoeren?.warum && el("p", {}, t.frage), t.hinweis && el("p", {className: "warn"}, t.hinweis),
     a?.hoerprobe && el("div", {}, el("h3", {}, "Hörprobe"), el("audio", {controls: true, preload: "none", src: a.hoerprobe})),
     el("h3", {}, "Mein Stand"), el("div", {className: "knoepfe"}, !EIGENSTAENDIG && haken("besitz", "Besitze ich"), !EIGENSTAENDIG && haken("geladen", "Auf Festplatte"), gehoert),
