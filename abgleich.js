@@ -56,10 +56,10 @@ function fuehreBuch(basis, hier, dort) {
 }
 const fuehreKarte = (b, h, d) => !h || !d ? h || d : gleich(h, b) ? d : gleich(d, b) ? h : h.stufe >= d.stufe ? h : d;
 const fuehreAlle = (tun, b = {}, h = {}, d = {}) => Object.fromEntries([...new Set([...Object.keys(h), ...Object.keys(d)])].sort().map(id => [id, tun(b[id], h[id], d[id])]));
-const fuehreZusammen = (b, h, d) => ({format: "founderaudio-abgleich-1", stand: fuehreAlle(fuehreBuch, b?.stand, h.stand, d?.stand), karten: fuehreAlle(fuehreKarte, b?.karten, h.karten, d?.karten)});
+const fuehreZusammen = (b, h, d) => ({format: "founderaudio-abgleich-1", stand: fuehreAlle(fuehreBuch, b?.stand, h.stand, d?.stand), karten: fuehreAlle(fuehreKarte, b?.karten, h.karten, d?.karten), hoerzeit: fuehreHoerzeit(h.hoerzeit, d?.hoerzeit)});
 
 /** Eigener Stand ohne das, was nur dieses Geraet betrifft (geladene Dateien). Feste Reihenfolge, damit Vergleiche stimmen. */
-const eigenerStand = () => fuehreZusammen(null, {stand: Object.fromEntries(Object.entries(lokalLies()).filter(([, e]) => e.geaendert).map(([id, e]) => [id, fuehreBuch({}, {...LEER, ...e}, {...LEER, ...e})])), karten: kartenStand()}, null);
+const eigenerStand = () => fuehreZusammen(null, {stand: Object.fromEntries(Object.entries(lokalLies()).filter(([, e]) => e.geaendert).map(([id, e]) => [id, fuehreBuch({}, {...LEER, ...e}, {...LEER, ...e})])), karten: kartenStand(), hoerzeit: hoerzeit()}, null);
 
 function pruefeFremd(daten) {
   if (daten?.format !== "founderaudio-abgleich-1" || typeof daten.stand !== "object" || typeof daten.karten !== "object") throw new Error("Online-Stand unlesbar");
@@ -73,6 +73,7 @@ function uebernimmAbgleich(neu) {
   const vorher = lokalLies();
   lokalSchreibe({...vorher, ...Object.fromEntries(Object.entries(neu.stand).map(([id, e]) => [id, {...LEER, ...e, geladen: vorher[id]?.geladen ?? 0, bytes: vorher[id]?.bytes ?? null}]))});
   localStorage.setItem(KARTEN, JSON.stringify(neu.karten));
+  localStorage.setItem("hoerzeit", JSON.stringify(neu.hoerzeit));
   stand = lokalLies();
   zeichne();
   const t = player.titel, a = t && vorher[t.id], b = t && stand[t.id];
@@ -142,7 +143,7 @@ function zeigeAbgleich() {
   const feld = el("input", {type: "text", autocomplete: "off", autocapitalize: "characters", spellcheck: false, placeholder: "ABCD-EFGH-…", "aria-label": "Code vom anderen Gerät"});
   d.replaceChildren(el("div", {className: "abgleich"}, el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: () => d.close()}, symbol("zu")),
     el("h2", {id: "a-titel"}, "Alle Geräte gleich"),
-    ...(a ? [el("p", {}, "Hörstand, Notizen, Vorhaben und Merkfragen sind verbunden. Gib diesen Code auf deinem anderen Gerät ein:"),
+    ...(a ? [el("p", {}, "Hörstand, Hörzeit, Notizen, Vorhaben und Merkfragen sind verbunden. Gib diesen Code auf deinem anderen Gerät ein:"),
       el("output", {}, codeSchoen(a.code)),
       knopf("Code kopieren", async () => { await navigator.clipboard.writeText(codeSchoen(a.code)); abgleichMeldung = "Code kopiert."; }, "hoeren"),
       el("p", {className: "leise"}, "Wer den Code hat, kann alles lesen und ändern. Hebe ihn im Passwort-Manager auf, er lässt sich nicht wiederherstellen."),

@@ -16,6 +16,13 @@ function lokalPruefe(werte) {
   return werte;
 }
 
+/** Gehoerte Sekunden je Tag, je Tag gewinnt der groessere Wert. Ungueltiges und Fehlendes (aeltere App-Version) zaehlt nicht. */
+const HOERZEIT_MAX = 90000; // laengster Tag, 25 Stunden bei der Zeitumstellung
+function fuehreHoerzeit(a, b) {
+  const gut = [a, b].flatMap(h => Object.entries(h ?? {})).filter(([tag, s]) => /^\d{4}-\d{2}-\d{2}$/.test(tag) && Number.isInteger(s) && s >= 0 && s <= HOERZEIT_MAX);
+  return Object.fromEntries(gut.sort(([t1, s1], [t2, s2]) => t1 < t2 ? -1 : t1 > t2 ? 1 : s1 - s2)); // der groessere Wert steht zuletzt und gilt
+}
+
 /** Ein kurzer Netzaussetzer soll die App nicht leer lassen: bis zu drei Versuche. */
 async function lokalDatei(pfad, versuche = 3) {
   const r = await fetch(pfad).catch(() => null);
@@ -40,6 +47,7 @@ function lokalEinlesen(daten) {
     const gut = Object.entries(daten.karten).filter(([id, k]) => /^\d+-\d+$/.test(id) && Number.isInteger(k?.stufe) && Number.isFinite(k.faellig) && k.stufe > (da[id]?.stufe ?? -2));
     localStorage.setItem(KARTEN, JSON.stringify({...da, ...Object.fromEntries(gut.map(([id, k]) => [id, {stufe: Math.min(k.stufe, PAUSEN.length - 1), faellig: k.faellig}]))}));
   }
+  localStorage.setItem("hoerzeit", JSON.stringify(fuehreHoerzeit(hoerzeit(), daten.hoerzeit)));
   return {uebernommen: Object.keys(neu).length, unveraendert: Object.keys(daten.stand).length - Object.keys(neu).length};
 }
 
@@ -58,7 +66,7 @@ async function lokal(pfad, {method = "GET", body} = {}) {
     return neu;
   }
   if (pfad === "/api/sicherung") return method === "POST" ? lokalEinlesen(JSON.parse(body))
-    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), karten: kartenStand(), // stelle_am braucht nur der Abgleich
+    : {format: "founderaudio-stand-1", erstellt: new Date().toISOString(), karten: kartenStand(), hoerzeit: fuehreHoerzeit(hoerzeit()), // stelle_am braucht nur der Abgleich
       stand: Object.fromEntries(Object.entries(lokalLies()).map(([id, {stelle_am, ...e}]) => [id, e]))};
   throw new Error("Nicht gefunden");
 }
