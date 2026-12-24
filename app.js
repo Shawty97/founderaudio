@@ -171,7 +171,7 @@ const kachel = (t, tun = () => oeffne(t), text = t.autor) => el("button", {type:
 const regal = (titel, buecher, alle) => el("section", {className: "regal"},
   el("div", {}, el("h2", {}, titel), alle && el("button", {type: "button", "aria-label": `Alle: ${titel}`, onclick: alle}, "Alle")), el("div", {className: "reihe"}, ...buecher));
 
-/** Gehoerte Zeit je Tag. Liegt nur auf diesem Geraet und nicht in der Sicherung. */
+/** Gehoerte Zeit je Tag. Geht mit in Sicherung und Abgleich, je Tag gilt der groessere Wert. */
 const tagVon = d => d.toLocaleDateString("sv-SE");
 const hoerzeit = () => JSON.parse(localStorage.getItem("hoerzeit") || "{}");
 function zeichneHoerzeit() {
