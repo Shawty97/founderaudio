@@ -3,6 +3,8 @@
 const SICHERN_ALLE_MS = 15000;
 const SPEICHER = "buecher";
 const VORLAUF_S = 600;
+const RUECKWEG_S = 30;
+const SATZ_MAX = 160;
 const player = {titel: null, kapitel: [], nr: 0, wahl: 0, start: 0, gesichert: 0, auftrag: 0, quelle: null, naechste: null, schlafRest: 0, takt: 0, schlafKapitel: false, pausiert: 0, beruehrt: false};
 const ton = $("ton");
 
@@ -32,7 +34,7 @@ function zeigeWissen() {
   $("p-ki").replaceChildren(...[
     hatText(t) && el("button", {type: "button", onclick: zeigeMitlesen}, symbol("lesen"), "Mitlesen"),
     einheitBei(t, player.nr) && el("button", {type: "button", onclick: () => oeffne(t, player.nr)}, symbol("idee"), "Kernideen"),
-    kiLink("Claude fragen", `Ich höre „${t.titel}“ von ${t.autor} und bin bei Kapitel ${player.nr + 1} von ${player.kapitel.length}: „${k.titel}“. `
+    hatText(t) ? el("button", {type: "button", onclick: frageZurStelle}, symbol("funke"), "Claude fragen") : kiLink("Claude fragen", `Ich höre „${t.titel}“ von ${t.autor} und bin bei Kapitel ${player.nr + 1} von ${player.kapitel.length}: „${k.titel}“. `
       + "Fasse mir auf Deutsch kurz zusammen, was bis hierhin wichtig war, ohne vorzugreifen, und nenne 3 Punkte, auf die ich in diesem Kapitel achten soll. Sag ehrlich, wenn du dir bei etwas nicht sicher bist.")].filter(Boolean));
 }
 
@@ -47,6 +49,10 @@ async function sichereHoerstand(beimVerlassen = false) {
       {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(werte), keepalive: beimVerlassen});
   } catch (e) { if (!beimVerlassen) melde("Hörstand nicht gespeichert: " + e.message); }
 }
+
+/** Jedes Buch behaelt sein Tempo, ein neues startet mit dem zuletzt gewaehlten. */
+const tempi = () => JSON.parse(localStorage.getItem("p-tempi") || "{}");
+const stelleTempo = t => { $("p-tempo").value = tempi()[t.id] || localStorage.getItem("p-tempo") || "1"; };
 
 /** Das Buch nach diesem in der eigenen Reihe. */
 const naechstesBuch = () => { const r = reihe(); return r.slice(r.findIndex(t => t.id === player.titel.id) + 1).find(t => t.hoeren && st(t).gehoert !== "fertig"); };
@@ -98,6 +104,8 @@ async function hoere(t, spielen = true) {
     if (!kapitel.length) throw new Error("keine Kapitel gefunden");
     gibFrei(player.naechste); // gehoert zum vorigen Buch
     Object.assign(player, {titel: t, kapitel, beruehrt: false, naechste: null});
+    stelleTempo(t);
+    vergissRueckweg();
     $("p-titel").textContent = t.titel;
     $("p-autor").textContent = t.autor;
     $("p-cover").src = $("p-hinter").src = archivBild(t);
@@ -118,7 +126,24 @@ async function hoere(t, spielen = true) {
 const stelle = () => player.start || ton.currentTime || 0;
 const setzeStelle = s => { if (ton.readyState) ton.currentTime = s; else { player.start = s; zeigeLauf(); } };
 const springe = s => setzeStelle(Math.max(0, Math.min(ton.duration || player.kapitel[player.nr]?.sekunden || Infinity, stelle() + s)));
-const wechsle = schritt => ladeKapitel(player.nr + schritt);
+const wechsle = schritt => { if (player.kapitel[player.nr + schritt]) merkeRueckweg(); return ladeKapitel(player.nr + schritt); };
+
+/** Nach einem grossen Sprung fuehrt ein Knopf 30 Sekunden lang an die alte Stelle zurueck. */
+let rueckweg = null, rueckwegUhr = 0;
+function vergissRueckweg() { clearTimeout(rueckwegUhr); rueckweg = null; $("p-rueckweg").hidden = true; }
+function merkeRueckweg(von = {nr: player.nr, sekunde: Math.floor(stelle())}) {
+  vergissRueckweg();
+  if (!player.beruehrt || (!von.nr && von.sekunde < RUECKWEG_S)) return; // am Anfang des Buchs gibt es nichts zu verlieren
+  rueckweg = von;
+  $("p-rueckweg").textContent = `Zurück zu Kapitel ${von.nr + 1}, ${zeigeZeit(von.sekunde)}`;
+  $("p-rueckweg").hidden = false;
+  rueckwegUhr = setTimeout(vergissRueckweg, RUECKWEG_S * 1000);
+}
+$("p-rueckweg").addEventListener("click", () => {
+  const ziel = rueckweg;
+  vergissRueckweg();
+  if (ziel) ladeKapitel(ziel.nr, ziel.sekunde, !ton.paused);
+});
 /** Nach einem Netzabbruch ist das Audio-Element tot, dann das Kapitel an derselben Stelle neu laden. */
 const spiele = () => {
   if (ton.error) return ladeKapitel(player.nr, player.start || ton.currentTime);
@@ -139,12 +164,13 @@ function zeigeLauf() {
   $("p-lauf").setAttribute("aria-valuetext", `${uhrzeit(jetzt)} von ${uhrzeit(laenge)}`);
   $("p-jetzt").textContent = zeigeZeit(jetzt);
   $("p-laenge").textContent = zeigeZeit(laenge);
-  $("p-rest").textContent = `Noch ${Math.floor(rest / 60)} Std. ${rest % 60} Min. im Buch${$("p-tempo").value === "1" ? "" : ` bei ${$("p-tempo").selectedOptions[0].textContent}`}`;
+  const davor = player.kapitel.slice(0, player.nr).reduce((a, k) => a + k.sekunden, 0), prozent = Math.floor(100 * (davor + jetzt) / (davor + laenge + danach || 1));
+  $("p-rest").textContent = `${prozent} % · Noch ${Math.floor(rest / 60)} Std. ${rest % 60} Min. im Buch${$("p-tempo").value === "1" ? "" : ` bei ${$("p-tempo").selectedOptions[0].textContent}`}`;
 }
 
 /** Lesezeichen stehen als Zeilen in den Notizen, so wandern sie mit jeder Sicherung mit. */
 const lesezeichen = t => [...st(t).notiz.matchAll(/^Lesezeichen: Kapitel (\d+), (\d+):(\d\d):(\d\d)(?: · (.*))?$/gm)]
-  .map(([, k, h, m, s, name]) => ({kapitel: k - 1, sekunde: h * 3600 + m * 60 + Number(s), zeit: `${h}:${m}:${s}`, name: name || ""}));
+  .map(([zeile, k, h, m, s, name]) => ({zeile, kapitel: k - 1, sekunde: h * 3600 + m * 60 + Number(s), zeit: `${h}:${m}:${s}`, name: name || ""}));
 
 async function springeZu(t, m) {
   if (player.titel?.id !== t.id) await hoere(t);
@@ -165,9 +191,31 @@ function zeigeGross(an) {
 }
 
 async function setzeLesezeichen() {
-  const t = player.titel, notiz = st(t).notiz;
-  const zeile = `Lesezeichen: Kapitel ${player.nr + 1}, ${uhrzeit(stelle())} · ${player.kapitel[player.nr].titel}`;
-  if (await speichere(t, {notiz: notiz ? `${notiz}\n${zeile}` : zeile})) melde("Lesezeichen gesetzt. Du findest es auf der Buchseite.");
+  const t = player.titel, nr = player.nr, jetzt = stelle();
+  const satz = hatText(t) ? (await gehoerteSaetze(t, nr, jetzt, 1).catch(() => []))[0] : null;
+  const zeile = `Lesezeichen: Kapitel ${nr + 1}, ${uhrzeit(jetzt)} · ${satz ? `“${satz.length > SATZ_MAX ? satz.slice(0, SATZ_MAX) + "…" : satz}”` : player.kapitel[nr].titel}`;
+  const notiz = st(t).notiz; // erst jetzt lesen, das Warten auf den Text koennte sie veraltet haben
+  if (await speichere(t, {notiz: notiz ? `${notiz}\n${zeile}` : zeile})) melde("Lesezeichen gesetzt. Notiz dazu und Löschen unter „Alle Kapitel“.");
+}
+
+/** Tauscht genau eine Notizzeile aus, mit null verschwindet sie. */
+async function tauscheZeile(t, alt, neu) {
+  const zeilen = st(t).notiz.split("\n"), i = zeilen.indexOf(alt);
+  if (i < 0) return false;
+  return speichere(t, {notiz: [...zeilen.slice(0, i), ...(neu === null ? [] : [neu]), ...zeilen.slice(i + 1)].join("\n")});
+}
+
+/** Ein Lesezeichen in der Kapitelliste: hinspringen, benennen, loeschen. */
+function lesezeichenZeile(t, m, gehe) {
+  let zeile = m.zeile;
+  const kopf = `Lesezeichen: Kapitel ${m.kapitel + 1}, ${m.zeit}`;
+  const name = el("input", {type: "text", value: m.name, maxLength: 300, placeholder: "Notiz", "aria-label": `Notiz zu Kapitel ${m.kapitel + 1}, ${zeigeZeit(m.sekunde)}`, onchange: async () => {
+    const neu = name.value.trim() ? `${kopf} · ${name.value.trim()}` : kopf;
+    if (await tauscheZeile(t, zeile, neu)) zeile = neu; else melde("Notiz nicht gespeichert.");
+  }});
+  const reihe = el("div", {className: "marke"}, el("button", {type: "button", onclick: gehe}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${zeigeZeit(m.sekunde)}`),
+    el("button", {type: "button", className: "weg", "aria-label": `Lesezeichen Kapitel ${m.kapitel + 1}, ${zeigeZeit(m.sekunde)} löschen`, onclick: async () => { if (await tauscheZeile(t, zeile, null)) reihe.remove(); }}, symbol("zu")), name);
+  return reihe;
 }
 
 /** Laedt das naechste Kapitel 10 Minuten vor Schluss ganz in den Speicher, damit der Wechsel auch im Funkloch und bei gesperrtem Bildschirm klappt. */
@@ -252,15 +300,32 @@ ton.addEventListener("ended", async () => {
   const schlafen = player.schlafKapitel;
   if (schlafen) stelleSchlaf("0");
   if (!player.kapitel[player.nr + 1]) {
-    const ende = `„${player.titel.titel}“ ist zu Ende. „Gehört“ setzt du auf der Buchseite.`, buch = !schlafen && naechstesBuch();
+    const fertig = player.titel, buch = !schlafen && naechstesBuch();
     await sichereHoerstand();
     if (buch) await hoere(buch);
-    melde(buch && !ton.paused ? `${ende} Jetzt läuft „${buch.titel}“ aus deiner Reihe.` : ende);
+    zeigeEnde(fertig, buch && !ton.paused ? buch : null);
     return;
   }
   await ladeKapitel(player.nr + 1, 0, !schlafen);
   sichereHoerstand();
 });
+
+/** Karte am Buchende. "Gehoert" setzt nur ein Tipp, nie die App von selbst. */
+function zeigeEnde(t, laeuft) {
+  const d = $("ende"), w = wissen(t), zu = tun => () => { d.close(); tun?.(); };
+  const danach = laeuft ? [] : aehnliche(t, 12).filter(x => x.hoeren && st(x).gehoert !== "fertig").slice(0, 4);
+  const haken = el("button", {type: "button", className: "hoeren breit", onclick: async () => {
+    if (await speichere(t, {gehoert: "fertig", naechstes: null})) { haken.disabled = true; haken.textContent = "Als gehört markiert"; }
+  }}, "Als gehört markieren");
+  d.replaceChildren(el("div", {}, el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: zu()}, symbol("zu")),
+    el("p", {className: "leise"}, "Zu Ende gehört"), el("h2", {id: "e-titel", tabIndex: -1, autofocus: true}, t.titel), el("p", {className: "leise"}, t.autor),
+    laeuft && el("p", {}, `Jetzt läuft „${laeuft.titel}“ aus deiner Reihe.`), haken,
+    w && el("div", {}, el("h3", {}, "Das nimmst du mit"), el("ul", {}, ...w.buch.kernideen.map(x => el("li", {}, x))),
+      el("button", {type: "button", className: "breit", onclick: zu(() => oeffne(t))}, symbol("idee"), "Vorhaben und Merkfragen ansehen")),
+    danach.length > 0 && regal("Das passt danach", danach.map(x => kachel(x, zu(() => oeffne(x)))))));
+  if (!document.querySelector("dialog[open]")) d.showModal(); else melde(`„${t.titel}“ ist zu Ende. „Gehört“ setzt du auf der Buchseite.`);
+}
+
 // Funkloch: nach 8 Sekunden Stille sagen, was los ist
 let stille = 0;
 ton.addEventListener("waiting", () => { clearTimeout(stille); stille = setTimeout(() => melde("Kein Netz. Es geht weiter, sobald die Verbindung wieder da ist."), 8000); });
@@ -292,11 +357,11 @@ function zaehleHoerzeit(ms) {
 
 /** Kapitel und Lesezeichen des laufenden Buchs zum Antippen. */
 function zeigeInhalt() {
-  const d = $("inhalt"), t = player.titel, gehe = (nr, s) => () => { d.close(); ladeKapitel(nr, s); };
+  const d = $("inhalt"), t = player.titel, gehe = (nr, s) => () => { d.close(); merkeRueckweg(); ladeKapitel(nr, s); };
   const marken = lesezeichen(t);
   d.replaceChildren(el("div", {}, el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: () => d.close()}, symbol("zu")),
     el("h2", {id: "i-titel"}, "Kapitel"),
-    marken.length > 0 && el("div", {className: "marken"}, ...marken.map(m => el("button", {type: "button", onclick: gehe(m.kapitel, m.sekunde)}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${zeigeZeit(m.sekunde)}`))),
+    marken.length > 0 && el("div", {className: "marken"}, ...marken.map(m => lesezeichenZeile(t, m, gehe(m.kapitel, m.sekunde)))),
     el("ol", {className: "kapitelliste"}, ...player.kapitel.map((k, i) => el("li", {}, el("button", {type: "button", className: i < player.nr ? "vorbei" : "", "aria-current": i === player.nr ? "true" : null, onclick: gehe(i, 0)},
       el("span", {}, String(i + 1)), el("strong", {}, k.titel), el("small", {}, zeigeZeit(k.sekunden))))))));
   d.showModal();
@@ -313,23 +378,61 @@ $("p-schlaf").addEventListener("change", e => stelleSchlaf(e.target.value));
 $("p-auf").addEventListener("click", () => zeigeGross(!$("player").classList.contains("gross")));
 $("player").addEventListener("keydown", e => { if (e.key === "Escape") zeigeGross(false); });
 $("p-start").addEventListener("click", spieleOderPausiere);
-$("p-lauf").addEventListener("input", e => { player.beruehrt = true; setzeStelle(Number(e.target.value)); });
+let ziehtVon = null; // Stelle vor dem Ziehen
+$("p-lauf").addEventListener("input", e => {
+  ziehtVon ??= {nr: player.nr, sekunde: Math.floor(stelle())};
+  setzeStelle(Number(e.target.value));
+});
+$("p-lauf").addEventListener("change", e => {
+  if (ziehtVon && Math.abs(Number(e.target.value) - ziehtVon.sekunde) > RUECKWEG_S) merkeRueckweg(ziehtVon);
+  ziehtVon = null;
+  player.beruehrt = true;
+});
 $("p-kapitel").addEventListener("click", zeigeInhalt);
 $("p-kap-zurueck").addEventListener("click", () => wechsle(-1));
 $("p-kap-vor").addEventListener("click", () => wechsle(1));
-$("p-zurueck").addEventListener("click", () => springe(-30));
-$("p-vor").addEventListener("click", () => springe(30));
+const sprung = () => Number($("p-sprung").value);
+function zeigeSprung() {
+  for (const [knopf, bild, wort] of [["p-zurueck", "i-rueck30", "zurück"], ["p-vor", "i-vor30", "vor"]]) {
+    $(knopf).setAttribute("aria-label", `${sprung()} Sekunden ${wort}`);
+    $(bild).querySelector("text").textContent = String(sprung());
+  }
+}
+$("p-sprung").value = localStorage.getItem("p-sprung") || "30";
+zeigeSprung();
+$("p-sprung").addEventListener("change", e => { localStorage.setItem("p-sprung", e.target.value); zeigeSprung(); });
+$("p-zurueck").addEventListener("click", () => springe(-sprung()));
+$("p-vor").addEventListener("click", () => springe(sprung()));
+
+// Grosse Tasten: auf der freien Flaeche blind bedienen. Tippen startet, seitlich wischen springt, hoch wischen setzt ein Lesezeichen.
+let wischt = null;
+const WISCH_WEG = 40;
+$("p-wisch").addEventListener("pointerdown", e => { wischt = {x: e.clientX, y: e.clientY}; $("p-wisch").setPointerCapture(e.pointerId); });
+$("p-wisch").addEventListener("pointercancel", () => { wischt = null; });
+$("p-wisch").addEventListener("pointerup", e => {
+  if (!wischt) return;
+  const x = e.clientX - wischt.x, y = e.clientY - wischt.y;
+  wischt = null;
+  if (Math.max(Math.abs(x), Math.abs(y)) < WISCH_WEG) return spieleOderPausiere();
+  if (Math.abs(x) > Math.abs(y)) springe(x > 0 ? sprung() : -sprung());
+  else if (y < 0) setzeLesezeichen();
+});
 $("p-marke").addEventListener("click", setzeLesezeichen);
 $("p-auto").addEventListener("click", () => zeigeTasten(!$("player").classList.contains("auto")));
 $("p-tempo").value = localStorage.getItem("p-tempo") || "1";
-$("p-tempo").addEventListener("change", e => { localStorage.setItem("p-tempo", e.target.value); ton.playbackRate = ton.defaultPlaybackRate = Number(e.target.value); zeigeLauf(); });
-// Tastatur am PC: Leertaste Start und Pause, Pfeile 30 Sekunden. In Feldern und auf Knoepfen behalten die Tasten ihren Sinn.
+$("p-tempo").addEventListener("change", e => {
+  localStorage.setItem("p-tempo", e.target.value);
+  if (player.titel) localStorage.setItem("p-tempi", JSON.stringify({...tempi(), [player.titel.id]: e.target.value}));
+  ton.playbackRate = ton.defaultPlaybackRate = Number(e.target.value);
+  zeigeLauf();
+});
+// Tastatur am PC: Leertaste Start und Pause, Pfeile springen. In Feldern und auf Knoepfen behalten die Tasten ihren Sinn.
 document.addEventListener("keydown", e => {
   if (!player.titel || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input,select,textarea,button,a,summary")) return;
-  const tun = {" ": spieleOderPausiere, ArrowLeft: () => springe(-30), ArrowRight: () => springe(30)}[e.key];
+  const tun = {" ": spieleOderPausiere, ArrowLeft: () => springe(-sprung()), ArrowRight: () => springe(sprung())}[e.key];
   if (tun) { e.preventDefault(); tun(); }
 });
 window.addEventListener("pagehide", () => sichereHoerstand(true));
-if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: spiele, pause: () => ton.pause(), seekbackward: () => springe(-30),
-  seekforward: () => springe(30), previoustrack: () => wechsle(-1), nexttrack: () => wechsle(1), seekto: e => setzeStelle(e.seekTime)}))
+if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: spiele, pause: () => ton.pause(), seekbackward: () => springe(-sprung()),
+  seekforward: () => springe(sprung()), previoustrack: () => wechsle(-1), nexttrack: () => wechsle(1), seekto: e => setzeStelle(e.seekTime)}))
   try { navigator.mediaSession.setActionHandler(taste, tun); } catch { /* Taste auf diesem Geraet nicht vorhanden */ }

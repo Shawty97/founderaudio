@@ -28,6 +28,7 @@
     <h1>FounderAudio</h1>
     <div id="weiter"></div>
     <p id="hoerzeit" class="leise" hidden></p>
+    <div id="ziel" hidden><progress id="z-balken" aria-label="Wochenziel"></progress><label class="leise">Wochenziel <select id="wochenziel"><option value="0">Keins</option><option value="60">1 Std.</option><option value="120">2 Std.</option><option value="180">3 Std.</option><option value="300">5 Std.</option><option value="420">7 Std.</option></select></label></div>
     <div id="frage"></div>
     <div id="sichern"></div>
     <div id="vorhaben"></div>
@@ -98,6 +99,7 @@
 </main>
 <dialog id="detail" aria-labelledby="d-titel"></dialog>
 <dialog id="inhalt" aria-labelledby="i-titel"></dialog>
+<dialog id="ende" aria-labelledby="e-titel"></dialog>
 <section id="player" hidden aria-label="Player">
   <audio id="ton" preload="auto"></audio>
   <img id="p-hinter" alt="">
@@ -108,6 +110,8 @@
     <input id="p-lauf" type="range" min="0" value="0" step="1" aria-label="Stelle im Kapitel">
     <div><span id="p-jetzt"></span><span id="p-rest"></span><span id="p-laenge"></span></div>
   </div>
+  <button id="p-rueckweg" type="button" hidden></button>
+  <div id="p-wisch" aria-hidden="true"><span>Tippen: Start und Pause</span><span>Seitlich wischen: springen</span><span>Hoch wischen: Lesezeichen</span></div>
   <div id="p-tasten">
     <button id="p-kap-zurueck" type="button" aria-label="Voriges Kapitel"><svg class="symbol" aria-hidden="true"><use href="#i-zurueck"/></svg></button>
     <button id="p-zurueck" type="button" aria-label="30 Sekunden zurück"><svg class="symbol" aria-hidden="true"><use href="#i-rueck30"/></svg></button>
@@ -117,7 +121,8 @@
   </div>
   <div id="p-mehr">
     <label>Tempo<select id="p-tempo"><option value="0.75">0,75×</option><option value="0.8">0,8×</option><option value="0.85">0,85×</option><option value="0.9">0,9×</option><option value="0.95">0,95×</option><option value="1">1×</option><option value="1.05">1,05×</option><option value="1.1">1,1×</option><option value="1.15">1,15×</option><option value="1.2">1,2×</option><option value="1.25">1,25×</option><option value="1.3">1,3×</option><option value="1.35">1,35×</option><option value="1.4">1,4×</option><option value="1.45">1,45×</option><option value="1.5">1,5×</option><option value="1.55">1,55×</option><option value="1.6">1,6×</option><option value="1.65">1,65×</option><option value="1.7">1,7×</option><option value="1.75">1,75×</option><option value="1.8">1,8×</option><option value="1.85">1,85×</option><option value="1.9">1,9×</option><option value="1.95">1,95×</option><option value="2">2×</option><option value="2.05">2,05×</option><option value="2.1">2,1×</option><option value="2.15">2,15×</option><option value="2.2">2,2×</option><option value="2.25">2,25×</option><option value="2.3">2,3×</option><option value="2.35">2,35×</option><option value="2.4">2,4×</option><option value="2.45">2,45×</option><option value="2.5">2,5×</option><option value="2.55">2,55×</option><option value="2.6">2,6×</option><option value="2.65">2,65×</option><option value="2.7">2,7×</option><option value="2.75">2,75×</option><option value="2.8">2,8×</option><option value="2.85">2,85×</option><option value="2.9">2,9×</option><option value="2.95">2,95×</option><option value="3">3×</option></select></label>
-    <label>Schlafen<select id="p-schlaf"><option value="0">Aus</option><option value="15">15 Min.</option><option value="30">30 Min.</option><option value="45">45 Min.</option><option value="60">60 Min.</option><option value="kapitel">Kapitelende</option></select></label>
+    <label>Schlafen<select id="p-schlaf"><option value="0">Aus</option><option value="5">5 Min.</option><option value="10">10 Min.</option><option value="15">15 Min.</option><option value="30">30 Min.</option><option value="45">45 Min.</option><option value="60">60 Min.</option><option value="90">90 Min.</option><option value="kapitel">Kapitelende</option></select></label>
+    <label id="p-sprungfeld">Springen<select id="p-sprung"><option value="10">10 Sek.</option><option value="15">15 Sek.</option><option value="30">30 Sek.</option><option value="45">45 Sek.</option><option value="60">60 Sek.</option></select></label>
     <button id="p-laenger" type="button" hidden></button>
     <button id="p-kapitel" type="button"><svg class="symbol" aria-hidden="true"><use href="#i-reihe"/></svg>Alle Kapitel</button>
     <button id="p-marke" type="button"><svg class="symbol" aria-hidden="true"><use href="#i-merken"/></svg>Lesezeichen</button>

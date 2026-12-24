@@ -178,9 +178,17 @@ function zeichneHoerzeit() {
   const alle = hoerzeit(), montag = new Date();
   montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
   const min = Math.round(Object.entries(alle).reduce((a, [tag, s]) => a + (tag >= tagVon(montag) ? s : 0), 0) / 60), tage = Object.values(alle).filter(s => s >= 60).length;
+  const ziel = Number(localStorage.getItem("wochenziel")) || 0;
+  $("ziel").hidden = !tage;
+  $("z-balken").hidden = !ziel;
+  $("z-balken").max = ziel || 1;
+  $("z-balken").value = Math.min(min, ziel);
+  $("wochenziel").value = String(ziel);
   $("hoerzeit").hidden = !tage;
-  $("hoerzeit").textContent = `Diese Woche ${min >= 60 ? `${Math.floor(min / 60)} Std. ` : ""}${min % 60} Min. gehört. Insgesamt an ${tage} ${tage === 1 ? "Tag" : "Tagen"}.`;
+  $("hoerzeit").textContent = `Diese Woche ${min >= 60 ? `${Math.floor(min / 60)} Std. ` : ""}${min % 60} Min. gehört. Insgesamt an ${tage} ${tage === 1 ? "Tag" : "Tagen"}.${ziel && min >= ziel ? " Wochenziel geschafft." : ""}`;
 }
+
+$("wochenziel").addEventListener("change", e => { localStorage.setItem("wochenziel", e.target.value); zeichneHoerzeit(); });
 
 function zeichneWeiter() {
   const offen = angefangen(), t = offen[0] || katalog.find(x => x.hoeren?.platz === 1);

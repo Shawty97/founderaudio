@@ -177,8 +177,26 @@ dialog .links{display:flex;flex-wrap:wrap;gap:14px}
 .gross #p-tasten button:not(.hoeren){background:rgb(255 255 255/.12)}
 .gross #p-tasten .hoeren{width:78px;height:78px}
 .gross #p-tasten .hoeren .symbol{width:40px;height:40px}
-.gross #p-mehr{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.gross #p-kapitel,#p-laenger,#p-ki{grid-column:1/-1}
+.gross #p-mehr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#player.gross:not(.auto) #p-mehr :is(button,a):not(#p-laenger){flex-direction:column;justify-content:center;gap:4px;padding:8px 4px;font-size:13px;line-height:1.2;text-align:center}
+.gross #p-mehr select{min-width:0;width:100%}
+#p-laenger,#p-ki{grid-column:1/-1}
+#p-rueckweg,#p-wisch{display:none}
+.gross #p-rueckweg:not([hidden]){display:block;margin:0 auto;padding:10px 18px;border-radius:99px;background:rgb(232 185 99/.18);color:var(--messing);font-size:15px}
+#player.auto #p-wisch{display:grid;place-content:center;gap:4px;min-height:20vh;border:1px dashed rgb(255 255 255/.25);border-radius:28px;text-align:center;font-size:15px;color:var(--leise);touch-action:none;user-select:none;-webkit-user-select:none}
+#ziel:not([hidden]){display:flex;align-items:center;gap:12px;margin:6px 2px 0}
+#ziel progress{flex:1}
+#ziel label{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:15px}
+.marke{display:grid;grid-template-columns:1fr 44px;gap:6px}
+.marke input{grid-column:1/-1;width:100%}
+#ende>div,#stellenfrage>div{padding:calc(env(safe-area-inset-top) + 20px) 20px 60px}
+#ende .schliessen,#stellenfrage .schliessen{float:right}
+#ende li{margin:0 0 8px}
+#stellenfrage blockquote{max-height:34vh;overflow:auto}
+.lesekopf input{grid-column:1/-1;width:100%}
+#l-treffer{max-width:660px;margin:0 auto;padding:16px 22px 45vh}
+#l-treffer button{display:grid;justify-content:stretch;justify-items:start;gap:4px;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--linie);padding:14px 0;font-weight:400}
+.lesetext[hidden],#l-treffer[hidden]{display:none}
 #p-rest{order:3;flex:1 0 100%;text-align:center;opacity:.8}
 #p-laenger{color:var(--messing)}
 #p-ki .ki,.gross #p-ki button{width:100%;background:rgb(255 255 255/.09);font-size:15px}
@@ -190,8 +208,8 @@ dialog .links{display:flex;flex-wrap:wrap;gap:14px}
 /* Grosse Tasten fuer unterwegs */
 #player.auto #p-cover,.auto #p-zeit,.auto #p-kap-zurueck,.auto #p-kap-vor,.auto label,.auto #p-marke,.auto #p-kapitel{display:none!important}
 #player.auto #p-tasten{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-#player.auto #p-tasten button{width:100%;height:24vh;border-radius:28px;background:rgb(255 255 255/.14)}
-#player.auto #p-tasten .hoeren{grid-column:1/-1;grid-row:1;height:30vh;background:var(--messing)}
+#player.auto #p-tasten button{width:100%;height:18vh;border-radius:28px;background:rgb(255 255 255/.14)}
+#player.auto #p-tasten .hoeren{grid-column:1/-1;grid-row:1;height:24vh;background:var(--messing)}
 #player.auto #p-tasten .symbol{width:84px;height:84px}
 #player.auto #p-mehr{grid-template-columns:1fr}
 
@@ -216,7 +234,7 @@ dialog .links{display:flex;flex-wrap:wrap;gap:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Buch-Gehirn */
-#p-ki{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+#p-ki{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
 #gehirn h3{margin-top:34px}
 .kernideen{margin:0 0 16px;padding:0;list-style:none}
 .kernideen li{padding:12px 0;border-bottom:1px solid var(--linie);font:500 17px/1.4 var(--buch)}
