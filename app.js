@@ -5,7 +5,7 @@ for (const d of document.querySelectorAll("dialog")) if (!d.showModal) {
   d.close = () => { d.removeAttribute("open"); d.dispatchEvent(new Event("close")); };
 }
 const $ = id => document.getElementById(id);
-const ANSICHTEN = {beste: "Die 500 besten", gratis: "Alle Gratis-Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", vorhaben: "Vorhaben", notizen: "Notizen"};
+const ANSICHTEN = {gratis: "Alle Bücher", naechstes: "Als Nächstes", alle: "Nur zu kaufen", merkliste: "Merkliste", besitz: "Meine Bücher", vorhaben: "Vorhaben", notizen: "Notizen"};
 const EIGENSTAENDIG = typeof lokal === "function"; // App ohne Mac, siehe lokal.js
 if (EIGENSTAENDIG) { delete ANSICHTEN.alle; ANSICHTEN.besitz = "Geladen"; }
 /** Fuer die Suche: Buecher und Tastatur mischen gerade und runde Zeichen (don't, don’t). */
@@ -14,10 +14,10 @@ const LEER = {merkliste: 0, naechstes: null, besitz: 0, geladen: 0, bytes: null,
 const SCHRITT = 100;
 const MB_JE_STUNDE_JE_KBIT = 0.45; // 1 kbit/s * 3600 s / 8 / 1000
 const GLAETTUNG = 250;
-const BEREICHE = {suche: ["beste", "gratis", "alle"], bibliothek: ["naechstes", "merkliste", "besitz", "vorhaben", "notizen"]};
+const BEREICHE = {suche: ["gratis", "alle"], bibliothek: ["naechstes", "merkliste", "besitz", "vorhaben", "notizen"]};
 const REGALE = {U: "Unternehmen aufbauen", G: "Geld und Vermögen", C: "Betrüger und Verbrechen", D: "Disziplin und Gewohnheiten", S: "Strategie", A: "Echte Abenteuer",
   V: "Reden und überzeugen", T: "Erfinder und Technik", R: "Innere Ruhe", F: "Führung", I: "Starke Frauen", N: "Natur und Wissenschaft"};
-let seite = "start", katalog = [], stand = {}, ansicht = "beste", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
+let seite = "start", katalog = [], stand = {}, ansicht = "gratis", mittel = 0, hoererMittel = 0, sichtbar = SCHRITT;
 
 const st = t => ({...LEER, ...stand[t.id]});
 const datum = iso => iso.split("-").reverse().join(".");
@@ -86,10 +86,10 @@ function auswahl() {
   const worte = einfach($("suche").value).split(/\s+/).filter(Boolean);
   const kat = $("kategorie").value, nachweis = $("nachweis").value;
   const ende = (a, b, f, auf) => f(a) == null ? (f(b) == null ? 0 : 1) : f(b) == null ? -1 : auf ? f(a) - f(b) : f(b) - f(a);
-  // Wer sucht, sieht deutsche und eigene Buecher zuerst, sonst stehen sie am Ende.
-  const beliebt = t => t.hoeren?.librivox ? t.hoeren.abrufe : (worte.length ? Infinity : 0) || (t.hoeren ? -1 : -2);
+  // Die Auswahl mit Platz zuerst, dann die meistgehoerten. Deutsche und eigene Buecher stehen am Ende, ausser jemand sucht.
+  const beliebt = t => t.hoeren?.librivox ? (t.hoeren.platz ? 1e12 - t.hoeren.platz : t.hoeren.abrufe) : (worte.length ? Infinity : 0) || (t.hoeren ? -1 : -2);
   const regeln = {
-    rang: (a, b) => ansicht === "beste" ? a.hoeren.platz - b.hoeren.platz : ansicht === "gratis" ? beliebt(b) - beliebt(a) : a.rang - b.rang || a.kategorie.localeCompare(b.kategorie),
+    rang: (a, b) => ansicht === "gratis" ? beliebt(b) - beliebt(a) : a.rang - b.rang || a.kategorie.localeCompare(b.kategorie),
     titel: (a, b) => a.titel.localeCompare(b.titel),
     sterne: (a, b) => ende(a, b, t => t.audible?.sterne) || ende(a, b, t => t.audible?.stimmen),
     belastbar: (a, b) => ende(a, b, belastbar),
@@ -100,8 +100,8 @@ function auswahl() {
   return katalog.filter(t => {
     const text = einfach(`${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`);
     return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat)
-      && (["beste", "gratis"].includes(ansicht) || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
-      && (ansicht !== "gratis" || (t.hoeren || t.hoerbuch === "offen")) && (ansicht !== "beste" || t.hoeren?.platz) && (ansicht !== "alle" || (!t.hoeren && t.hoerbuch !== "offen"))
+      && (ansicht === "gratis" || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
+      && (ansicht !== "gratis" || (t.hoeren || t.hoerbuch === "offen")) && (ansicht !== "alle" || (!t.hoeren && t.hoerbuch !== "offen"))
       && (ansicht !== "alle" || !nachweis || (t.hoerbuch === "belegt") === (nachweis === "belegt"))
       && (ansicht !== "merkliste" || st(t).merkliste) && (ansicht !== "besitz" || st(t).besitz || st(t).geladen);
   }).sort(regeln[$("sortierung").value]);
@@ -264,6 +264,7 @@ function zeichne() {
   $("listentitel").textContent = seite === "suche" ? "Entdecken" : "Bibliothek";
   $("ansichten").replaceChildren(...Object.entries(ANSICHTEN).filter(([k]) => BEREICHE[seite].includes(k)).map(([k, text]) =>
     el("button", {type: "button", "aria-current": k === ansicht ? "page" : null, onclick: () => { ansicht = k; sichtbar = SCHRITT; zeichne(); }}, text)));
+  $("ansichten").hidden = $("ansichten").children.length < 2;
   if (ansicht === "vorhaben") {
     const alle = vorhaben();
     for (const id of ["filter", "plan", "speicher", "mehr"]) $(id).hidden = true;
@@ -273,17 +274,16 @@ function zeichne() {
   const liste = auswahl(), eigene = reihe().length;
   $("filter").hidden = ansicht === "naechstes";
   $("nachweis").hidden = ansicht !== "alle";
-  $("sprache").hidden = EIGENSTAENDIG || ["beste", "gratis"].includes(ansicht);
+  $("sprache").hidden = EIGENSTAENDIG || ansicht === "gratis";
   $("anzahl").textContent = ansicht === "naechstes"
-    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: die ersten 20 aus „Die 500 besten“. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
+    ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: 20 Bücher für den Anfang. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
     : ansicht === "alle" ? `${zahl(liste.length)} Titel, die es nicht legal gratis gibt. Nur als Wunschliste.`
-    : ansicht === "beste" ? `${zahl(liste.length)} Klassiker, Englisch, kostenlos. Auswahl von Claude.`
-    : ansicht === "gratis" ? `${zahl(liste.length)} ${$("kategorie").value || $("suche").value.trim() ? "Bücher" : "Sachbücher, fast alle Englisch und kostenlos"}.`
+    : ansicht === "gratis" ? `${zahl(liste.length)} ${liste.length === 1 ? "Buch" : "Bücher"}`
     : liste.length ? `${liste.length} Titel` : ansicht === "merkliste" ? "Noch nichts gemerkt. Öffne ein Buch und tippe auf „Merken“."
     : ansicht === "notizen" ? "Noch keine Notizen. Öffne einen Titel und beantworte die Frage zum Buch."
     : EIGENSTAENDIG ? "Noch nichts geladen. Öffne ein Buch und tippe auf „Offline laden“, am besten im WLAN."
     : "Noch kein Buch. Setze im Titel „Besitze ich“, sobald du die Datei gekauft hast.";
-  $("speicher").hidden = ["beste", "gratis", "alle", "notizen"].includes(ansicht) || !liste.length || EIGENSTAENDIG;
+  $("speicher").hidden = ["gratis", "alle", "notizen"].includes(ansicht) || !liste.length || EIGENSTAENDIG;
   const s = speicherbedarf(liste);
   $("speichertext").textContent = `${s.anzahl} Titel brauchen etwa ${zahl(s.gb, 1)} GB, mit Reserve ${zahl(s.mitReserve, 1)} GB je Festplatte. `
     + `${s.gemessen} gemessen, ${s.anzahl - s.gemessen - s.unbekannt} geschätzt` + (s.unbekannt ? `, ${s.unbekannt} ohne Längenangabe nicht eingerechnet.` : ".");
