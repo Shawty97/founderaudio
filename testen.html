@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>FounderAudio testen</title>
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<style>
+main{max-width:640px}
+ol{list-style:none;margin:0;padding:0}
+li{border-top:1px solid var(--linie);padding:18px 0}
+li p{color:var(--leise)}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;font-size:18px;padding:0;margin-bottom:4px}
+.wahl{display:flex;gap:8px;flex-wrap:wrap}
+.wahl label{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 90px;border-radius:12px;background:var(--hoch);padding:8px 10px;cursor:pointer}
+.wahl input{position:absolute;inset:0;opacity:0;min-height:0;width:100%;height:100%;cursor:pointer}
+.wahl label:has(input:checked){background:var(--messing);color:var(--auf-messing);font-weight:600}
+.wahl label:has(input:focus-visible){outline:2px solid var(--messing);outline-offset:2px}
+li input[type=text]{margin-top:10px}
+#senden{background:var(--messing);color:var(--auf-messing);font-weight:600;width:100%;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>FounderAudio testen</h1>
+<p>Danke fürs Mitmachen. Du brauchst etwa 20 Minuten. Deine Antworten bleiben auf diesem Handy, bis du sie am Ende selbst verschickst.</p>
+<p><a href="./">App öffnen</a>. Auf dem iPhone in Safari: Teilen, dann „Zum Home-Bildschirm“. Auf Android in Chrome: Menü, dann „App installieren“.</p>
+<label for="geraet">Dein Handy, zum Beispiel „iPhone 15“ oder „Samsung S23“</label>
+<input id="geraet" type="text" autocomplete="off">
+<ol id="fragen"></ol>
+<button id="senden" type="button">Ergebnis verschicken</button>
+<p id="gesendet" role="status"></p>
+<textarea id="text" aria-label="Ergebnis zum Kopieren" rows="8" readonly hidden></textarea>
+</main>
+<script>
+"use strict";
+const FRAGEN = [
+  ["Startet ein Buch?", "Tippe auf der Startseite auf ein Buch und dann auf Anhören. Hörst du nach wenigen Sekunden Ton?"],
+  ["Läuft es bei gesperrtem Bildschirm weiter?", "Sperre das Handy und höre zwei Minuten. Prüfe auch, ob das nächste Kapitel von allein startet."],
+  ["Klappt es nach einem Anruf?", "Lass dich beim Hören kurz anrufen. Geht es danach mit einem Tipp weiter?"],
+  ["Gehen die Knöpfe am Kopfhörer oder im Auto?", "Pause und Weiter am Kopfhörer, auf dem Sperrbildschirm oder im Auto."],
+  ["Spielt ein geladenes Buch ohne Internet?", "Lade ein kurzes Buch aufs Gerät. Schalte den Flugmodus an und spiele es ab."],
+  ["Merkt sich die App die Stelle?", "Wische die App weg und öffne sie neu. Geht es dort weiter, wo du warst?"],
+  ["Findest du ein Buch, das dich interessiert?", "Suche unter Entdecken nach einem Thema. Stelle auch einmal die Sprache auf Deutsch."],
+  ["Hilft dir der Berater?", "Stelle eine echte Frage aus deinem Alltag. War die Antwort brauchbar?"],
+  ["Würdest du eine Aufgabe wirklich umsetzen?", "Öffne „My Life and Work“, scrolle zu „Kapitel für Kapitel“ und nimm dir eine Aufgabe vor."],
+  ["Würdest du die App nächste Woche wieder öffnen?", "Ehrlich, auch wenn die Antwort Nein ist. Schreib kurz dazu, warum."],
+  ["Würdest du 10 € im Monat dafür zahlen?", "Wenn nein: Was müsste die App können, damit du zahlst?"],
+];
+const FACH = "founderaudio-test", feld = id => document.getElementById(id);
+const lies = () => { try { return JSON.parse(localStorage.getItem(FACH)) || {}; } catch { return {}; } };
+let stand = lies();
+const merke = (name, wert) => { stand = {...stand, [name]: wert}; try { localStorage.setItem(FACH, JSON.stringify(stand)); } catch { /* voller Speicher: Antworten gelten nur bis zum Schliessen */ } };
+feld("geraet").value = stand.geraet || "";
+feld("geraet").addEventListener("input", e => merke("geraet", e.target.value));
+FRAGEN.forEach(([titel, hilfe], i) => {
+  const gruppe = document.createElement("fieldset"), wahl = document.createElement("div"), notiz = document.createElement("input"), punkt = document.createElement("li");
+  gruppe.append(Object.assign(document.createElement("legend"), {textContent: `${i + 1}. ${titel}`}), Object.assign(document.createElement("p"), {textContent: hilfe}));
+  wahl.className = "wahl";
+  for (const w of ["Ja", "Nein", "Nicht probiert"]) {
+    const l = document.createElement("label"), r = Object.assign(document.createElement("input"), {type: "radio", name: `f${i}`, value: w, checked: stand[`f${i}`] === w});
+    r.addEventListener("change", () => merke(`f${i}`, w));
+    l.append(r, w);
+    wahl.append(l);
+  }
+  Object.assign(notiz, {type: "text", placeholder: "Was ist passiert? (freiwillig)", value: stand[`n${i}`] || ""});
+  notiz.setAttribute("aria-label", `Bemerkung zu Frage ${i + 1}`);
+  notiz.addEventListener("input", () => merke(`n${i}`, notiz.value));
+  gruppe.append(wahl, notiz);
+  punkt.append(gruppe);
+  feld("fragen").append(punkt);
+});
+const ergebnis = () => [`FounderAudio-Test, ${new Date().toLocaleDateString("de-DE")}`, `Handy: ${stand.geraet || "nicht genannt"}`, `System: ${navigator.userAgent}`,
+  ...FRAGEN.map(([t], i) => `${i + 1}. ${t} ${stand[`f${i}`] || "offen"}${stand[`n${i}`] ? `: ${stand[`n${i}`]}` : ""}`)].join("\n");
+feld("senden").addEventListener("click", async () => {
+  const text = ergebnis();
+  Object.assign(feld("text"), {value: text, hidden: false});
+  try {
+    if (navigator.share) { await navigator.share({text}); feld("gesendet").textContent = "Danke!"; return; }
+    await navigator.clipboard.writeText(text);
+    feld("gesendet").textContent = "Kopiert. Füge es jetzt in WhatsApp ein.";
+  } catch (e) {
+    feld("gesendet").textContent = e.name === "AbortError" ? "Noch nicht verschickt." : "Bitte den Text unten markieren und kopieren.";
+  }
+});
+</script>
+</body>
+</html>
