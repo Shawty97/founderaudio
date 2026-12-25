@@ -84,10 +84,10 @@ function auswahl() {
     return eigene.length ? eigene : katalog.filter(t => t.hoeren?.platz).sort((a, b) => a.hoeren.platz - b.hoeren.platz).slice(0, 20);
   }
   const worte = einfach($("suche").value).split(/\s+/).filter(Boolean);
-  const kat = $("kategorie").value, nachweis = $("nachweis").value;
+  const kat = $("kategorie").value, sprache = ansicht === "gratis" && $("hoersprache").value, nachweis = $("nachweis").value;
   const ende = (a, b, f, auf) => f(a) == null ? (f(b) == null ? 0 : 1) : f(b) == null ? -1 : auf ? f(a) - f(b) : f(b) - f(a);
   // Die Auswahl mit Platz zuerst, dann die meistgehoerten. Deutsche und eigene Buecher stehen am Ende, ausser jemand sucht.
-  const beliebt = t => t.hoeren?.librivox ? (t.hoeren.platz ? 1e12 - t.hoeren.platz : t.hoeren.abrufe) : (worte.length ? Infinity : 0) || (t.hoeren ? -1 : -2);
+  const beliebt = t => sprache === "de" && (t.hoeren?.gehirn || t.hoeren?.vorn) ? 3e12 - (t.hoeren.vorn || 0) : t.hoeren?.librivox ? (t.hoeren.platz ? 1e12 - t.hoeren.platz : t.hoeren.abrufe) : (worte.length ? Infinity : 0) || (t.hoeren ? -1 : -2);
   const regeln = {
     rang: (a, b) => ansicht === "gratis" ? beliebt(b) - beliebt(a) : a.rang - b.rang || a.kategorie.localeCompare(b.kategorie),
     titel: (a, b) => a.titel.localeCompare(b.titel),
@@ -99,7 +99,7 @@ function auswahl() {
   };
   return katalog.filter(t => {
     const text = einfach(`${t.titel} ${t.autor} ${t.frage} ${t.hoeren?.warum || ""} ${st(t).notiz}`);
-    return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat)
+    return worte.every(w => text.includes(w)) && (!kat || t.kategorie === kat) && (!sprache || spracheVon(t) === sprache)
       && (ansicht === "gratis" || !$("sprache").value || t.deutsch?.length) && (ansicht !== "notizen" || st(t).notiz.trim())
       && (ansicht !== "gratis" || (t.hoeren || t.hoerbuch === "offen")) && (ansicht !== "alle" || (!t.hoeren && t.hoerbuch !== "offen"))
       && (ansicht !== "alle" || !nachweis || (t.hoerbuch === "belegt") === (nachweis === "belegt"))
@@ -153,9 +153,12 @@ function hoerplan(liste) {
 const laenge = t => t.stunden && (t.stunden_echt ? dauer(t) : `ca. ${zahl(t.stunden)} Std.`);
 
 /** Eine Buchzeile. grund erklaert, warum der Berater sie zeigt; extra ist ein zusaetzlicher Knopf. */
+/** Sprache des Tons. Eigene Dateien nennen keine. */
+const SPRACHEN = {de: "Deutsch", en: "Englisch"};
+const spracheVon = t => t.kategorie === "Auf Deutsch" ? "de" : t.hoeren?.sprache;
 function zeile(t, grund, extra) {
   const s = st(t);
-  const angaben = [t.autor, t.stunden && `${zahl(t.stunden, 1)} Std.`, t.hoeren?.bewertung?.stimmen >= 5 && `★ ${zahl(t.hoeren.bewertung.sterne, 1)}`, s.geladen && "geladen",
+  const angaben = [t.autor, t.hoeren && spracheVon(t) !== "en" && SPRACHEN[spracheVon(t)], t.stunden && `${zahl(t.stunden, 1)} Std.`, t.hoeren?.bewertung?.stimmen >= 5 && `★ ${zahl(t.hoeren.bewertung.sterne, 1)}`, s.geladen && "geladen",
     s.gehoert === "fertig" ? "gehört" : s.kapitel != null && `bei Kapitel ${s.kapitel + 1}`].filter(Boolean);
   return el("li", {},
     el("button", {type: "button", className: "buch", onclick: () => oeffne(t)}, cover(t, 100),
@@ -225,6 +228,8 @@ function zeichneRegale() {
   const frage = text => () => { $("b-frage").value = text; geheZu("berater"); zeichneBerater(true); };
   const inhalt = [
     zuletzt && [`Weil du „${zuletzt.titel.split(":")[0]}“ hörst`, nimm(aehnliche(zuletzt, 20))],
+    $("hoersprache").value !== "en" && ["Auf Deutsch", nimm(katalog.filter(t => t.hoeren && spracheVon(t) === "de" && st(t).gehoert !== "fertig")
+      .sort((a, b) => !!b.hoeren.gehirn - !!a.hoeren.gehirn || (a.hoeren.vorn || 1e3) - (b.hoeren.vorn || 1e3) || b.hoeren.abrufe - a.hoeren.abrufe)), () => { $("hoersprache").value = "de"; $("kategorie").value = ""; ansicht = "gratis"; geheZu("suche"); zeichne(); }],
     ["An einem Abend gehört", nimm(beste.filter(t => t.stunden <= 3)), frage("höchstens 3 Stunden")],
     ...Object.entries(REGALE).map(([k, titel]) => [titel, nimm(beste.filter(t => themenVon(t).slice(0, 2).includes(k))), frage(THEMEN[k][0])]),
   ].filter(r => r && r[1].length > 2);
@@ -290,6 +295,7 @@ function zeichne() {
   const liste = auswahl(), eigene = reihe().length;
   $("filter").hidden = ansicht === "naechstes";
   $("nachweis").hidden = ansicht !== "alle";
+  $("hoersprache").hidden = ansicht !== "gratis";
   $("sprache").hidden = EIGENSTAENDIG || ansicht === "gratis";
   $("anzahl").textContent = ansicht === "naechstes"
     ? (eigene ? `${eigene} Titel in deiner Reihe` : "Vorschlag: 20 Bücher für den Anfang. Öffne ein Buch und tippe auf „Als Nächstes“, um deine eigene Reihe zu starten.")
@@ -422,7 +428,9 @@ const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
     $(feld).value = localStorage.getItem(feld) || (feld === "minuten" ? "60" : "1");
     $(feld).addEventListener("input", () => { localStorage.setItem(feld, $(feld).value); zeichne(); });
   }
-  $("kategorie").append(...[...new Set([...katalog.filter(t => t.hoerbuch === "offen" || t.hoeren?.seite || t.hoeren?.fassung), ...katalog].map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
+  $("hoersprache").value = localStorage.getItem("hoersprache") || "";
+  $("hoersprache").addEventListener("change", () => { localStorage.setItem("hoersprache", $("hoersprache").value); sichtbar = SCHRITT; zeichne(); });
+  $("kategorie").append(...[...new Set(katalog.map(t => t.kategorie))].filter(k => k !== "Auf Deutsch").map(k => el("option", {value: k}, k)));
   zeichne();
   const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
   if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen

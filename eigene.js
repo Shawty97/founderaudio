@@ -26,7 +26,7 @@ const eigenesBuch = e => ({id: e.id, titel: e.titel, autor: e.autor, kategorie: 
 let autoren = {buecher: [], regal: []};
 const DEUTSCH = "Auf Deutsch";
 const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: DEUTSCH, frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
-  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, fassung: !!b.hoerfassung, kbit: b.hoerfassung ? 64 : 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
+  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, fassung: !!b.hoerfassung, gehirn: b.gehirn, kbit: b.hoerfassung ? 64 : 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
 const offenesBuch = r => ({id: eigeneId(r.titel, r.autor), titel: r.titel, autor: r.autor, kategorie: DEUTSCH, frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "offen", cover: eigenesCover(r.titel, r.autor)});
 
 /** Alle Buecher neben dem LibriVox-Katalog, hoerbare zuerst. Eine eigene Datei ersetzt den Eintrag ohne Ton und die Hoerfassung. */
@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!window.caches) return;
   $("anzahl").before(el("div", {className: "knoepfe", id: "eigenes-leiste"}, el("label", {className: "datei", id: "eigenes-neu"}, "Eigenes Hörbuch hinzufügen", tonWahl(f => zeigeEigenes(f)))));
   // Der alte Link auf das Regal fuehrt zu denselben Buechern im Katalog.
-  const perLink = () => { if (location.hash === "#zwoelf") bereit.then(() => { geheZu("suche"); ansicht = "gratis"; $("kategorie").value = DEUTSCH; zeichne(); }); };
+  const perLink = () => { if (location.hash === "#zwoelf") bereit.then(() => { geheZu("suche"); ansicht = "gratis"; $("hoersprache").value = "de"; zeichne(); }); };
   perLink();
   addEventListener("hashchange", perLink);
 });

@@ -31,8 +31,10 @@ function zeichneVorhaben() {
     el("button", {type: "button", onclick: () => { ansicht = "vorhaben"; geheZu("bibliothek"); }}, `Alle (${offen.length})`)), ...offen.slice(0, 3).map(vorhabenZeile))] : []));
 }
 
-const wissen = t => gehirn.buecher[t?.hoeren?.librivox];
-const buchZu = nr => katalog.find(t => t.hoeren?.librivox === Number(nr));
+/** Hoerfassungen haben eine eigene Nummer, die anderen Buecher die von LibriVox. */
+const nummerVon = t => t?.hoeren?.gehirn ?? t?.hoeren?.librivox;
+const wissen = t => gehirn.buecher[nummerVon(t)];
+const buchZu = nr => katalog.find(t => nummerVon(t) === Number(nr));
 const einheitBei = (t, kapitel) => wissen(t)?.einheiten.find(e => e.kapitel.includes(kapitel));
 
 /** Ein Kapitel zum Aufklappen. offen = gleich zeigen. */
@@ -46,7 +48,7 @@ function kapitelKarte(t, e, zu, offen) {
     vornehmen.textContent = "Steht in deinen Vorhaben";
   }}, steht ? "Steht in deinen Vorhaben" : "Nehme ich mir vor");
   return el("details", {open: !!offen, className: "kapitel"}, el("summary", {}, el("strong", {}, e.titel), el("span", {}, e.kern)),
-    ...e.ideen.map(i => el("div", {className: "idee"}, el("p", {}, i.idee), el("blockquote", {lang: "en"}, i.beleg))),
+    ...e.ideen.map(i => el("div", {className: "idee"}, el("p", {}, i.idee), el("blockquote", {lang: t.hoeren.gehirn ? "de" : "en"}, i.beleg))),
     e.tun && el("div", {className: "tun"}, el("h4", {}, "Heute umsetzen"), el("p", {}, e.tun), vornehmen),
     el("details", {className: "merkfrage"}, el("summary", {}, e.frage), el("p", {}, e.antwort)),
     el("button", {type: "button", onclick: () => zu(() => springeZu(t, {kapitel: e.kapitel[0], sekunde: 0}))}, symbol("spiel"), "Dieses Kapitel hören"));
@@ -56,13 +58,13 @@ function kapitelKarte(t, e, zu, offen) {
 function buchGehirn(t, zu, kapitel) {
   const w = wissen(t);
   if (!w) return null;
-  const hier = kapitel != null && einheitBei(t, kapitel), eigene = gehirn.verbindungen.filter(v => v.seiten.some(s => s.buch === t.hoeren.librivox));
+  const hier = kapitel != null && einheitBei(t, kapitel), eigene = gehirn.verbindungen.filter(v => v.seiten.some(s => s.buch === nummerVon(t)));
   return el("div", {id: "gehirn"}, el("h3", {}, "Buch-Gehirn"), el("p", {}, w.buch.kurz),
     el("ul", {className: "kernideen"}, ...w.buch.kernideen.map(k => el("li", {}, k))),
     el("p", {className: "leise"}, `Für wen: ${w.buch.fuer}`), el("p", {className: "leise"}, `Kritisch hören: ${w.buch.kritisch}`),
     ...eigene.map(v => verbindung(v, zu)),
     el("h3", {}, "Kapitel für Kapitel"), ...w.einheiten.map(e => kapitelKarte(t, e, zu, e === hier)),
-    el("p", {className: "leise"}, "Von KI aus dem Originaltext erstellt. Die englischen Zitate sind wörtlich geprüft, die deutschen Sätze können Fehler enthalten."));
+    el("p", {className: "leise"}, t.hoeren.gehirn ? "Von KI aus unserer Hörfassung erstellt, nicht aus dem Buch selbst." : "Von KI aus dem Originaltext erstellt. Die englischen Zitate sind wörtlich geprüft, die deutschen Sätze können Fehler enthalten."));
 }
 
 function verbindung(v, zu = tun => tun()) {
@@ -95,7 +97,7 @@ function begriffe(frage) {
 /** Sucht die Frage in allen ausgewerteten Ideen. Woerter der Frage zaehlen mehr als sinnverwandte, seltene mehr als haeufige. */
 function antworten(frage, anzahl = 4) {
   const trifft = (woerter, anfaenge) => woerter.some(w => anfaenge.some(a => w.startsWith(a)));
-  const alle = Object.entries(gehirn.buecher).flatMap(([nr, w]) => w.einheiten.flatMap(e => e.ideen.map(i => ({nr, e, i, woerter: i.idee.toLowerCase().match(/[a-zäöüß]+/g) || []}))));
+  const alle = Object.entries(gehirn.buecher).filter(([nr]) => buchZu(nr)).flatMap(([nr, w]) => w.einheiten.flatMap(e => e.ideen.map(i => ({nr, e, i, woerter: i.idee.toLowerCase().match(/[a-zäöüß]+/g) || []}))));
   const direkt = (frage.toLowerCase().match(/[a-zäöüß]{4,}/g) || []).map(w => w.slice(0, 6));
   const gesucht = begriffe(frage).map(a => ({alles: a, selbst: direkt.filter(d => a.some(s => d.startsWith(s.slice(0, 6)) || s.startsWith(d)))}))
     .map(b => ({...b, gewicht: Math.log((alle.length + 1) / (alle.filter(x => trifft(x.woerter, b.alles)).length + 1))})).filter(b => alle.some(x => trifft(x.woerter, b.alles)));
