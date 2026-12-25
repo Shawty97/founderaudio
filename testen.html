@@ -31,6 +31,7 @@ li input[type=text]{margin-top:10px}
 <label for="geraet">Dein Handy, zum Beispiel „iPhone 15“ oder „Samsung S23“</label>
 <input id="geraet" type="text" autocomplete="off">
 <ol id="fragen"></ol>
+<p>Das schickt die App mit, nur Zahlen, keine Titel und keine Notizen:<br><strong id="nutzung"></strong></p>
 <button id="senden" type="button">Ergebnis verschicken</button>
 <p id="gesendet" role="status"></p>
 <textarea id="text" aria-label="Ergebnis zum Kopieren" rows="8" readonly hidden></textarea>
@@ -48,7 +49,7 @@ const FRAGEN = [
   ["Hilft dir der Berater?", "Stelle eine echte Frage aus deinem Alltag. War die Antwort brauchbar?"],
   ["Würdest du eine Aufgabe wirklich umsetzen?", "Öffne „My Life and Work“, scrolle zu „Kapitel für Kapitel“ und nimm dir eine Aufgabe vor."],
   ["Würdest du die App nächste Woche wieder öffnen?", "Ehrlich, auch wenn die Antwort Nein ist. Schreib kurz dazu, warum."],
-  ["Würdest du 10 € im Monat dafür zahlen?", "Wenn nein: Was müsste die App können, damit du zahlst?"],
+  ["Würdest du 14,99 € im Monat dafür zahlen, für alle Bücher ohne Guthaben?", "Wenn nein: Was müsste die App können, damit du zahlst?"],
 ];
 const FACH = "founderaudio-test", feld = id => document.getElementById(id);
 const lies = () => { try { return JSON.parse(localStorage.getItem(FACH)) || {}; } catch { return {}; } };
@@ -73,7 +74,15 @@ FRAGEN.forEach(([titel, hilfe], i) => {
   punkt.append(gruppe);
   feld("fragen").append(punkt);
 });
-const ergebnis = () => [`FounderAudio-Test, ${new Date().toLocaleDateString("de-DE")}`, `Handy: ${stand.geraet || "nicht genannt"}`, `System: ${navigator.userAgent}`,
+const ausSpeicher = name => { try { return JSON.parse(localStorage.getItem(name)) || {}; } catch { return {}; } };
+/** Nur Anzahlen, keine Buchtitel und keine Notizen. */
+const nutzung = () => {
+  const tage = Object.values(ausSpeicher("hoerzeit")).filter(s => s >= 60), zeilen = Object.values(ausSpeicher("founderaudio-stand")).flatMap(e => String(e.notiz || "").split("\n"));
+  const zahl = art => zeilen.filter(z => z.startsWith(art + ": ")).length, erledigt = zahl("Erledigt");
+  return `Gehört an ${tage.length} ${tage.length === 1 ? "Tag" : "Tagen"}, zusammen ${Math.round(tage.reduce((a, s) => a + s, 0) / 60)} Min. Aufgaben vorgenommen: ${zahl("Vorhaben") + erledigt}, erledigt: ${erledigt}`;
+};
+feld("nutzung").textContent = nutzung();
+const ergebnis = () => [`FounderAudio-Test, ${new Date().toLocaleDateString("de-DE")}`, `Handy: ${stand.geraet || "nicht genannt"}`, `System: ${navigator.userAgent}`, nutzung(),
   ...FRAGEN.map(([t], i) => `${i + 1}. ${t} ${stand[`f${i}`] || "offen"}${stand[`n${i}`] ? `: ${stand[`n${i}`]}` : ""}`)].join("\n");
 feld("senden").addEventListener("click", async () => {
   const text = ergebnis();

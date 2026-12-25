@@ -1,5 +1,7 @@
 "use strict";
 // Ersetzt den Mac-Server in der eigenstaendigen App: Der persoenliche Stand liegt nur auf diesem Geraet.
+// Hier und nicht in index.html: Die Testseite gibt es nur in der Online-Fassung. Aus der App geoeffnet sieht sie denselben Speicher, auch vom Home-Bildschirm
+document.querySelector("footer")?.append(Object.assign(document.createElement("a"), {href: "testen.html", textContent: "App testen"}));
 const LOKAL_STAND = "founderaudio-stand";
 const LOKAL_PRUEFUNG = {
   merkliste: v => v === 0 || v === 1, besitz: v => v === 0 || v === 1, geladen: v => v === 0 || v === 1,
