@@ -125,9 +125,11 @@ document.addEventListener("click", async e => {
   merkeSicherung();
 });
 if ("serviceWorker" in navigator) {
-  let umgeschaltet = false;
-  // nie beim Hoeren oder Schreiben stoeren
-  const frei = () => $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea");
+  let umgeschaltet = false, getippt = false;
+  const erstbesuch = !navigator.serviceWorker.controller; // dann ist alles frisch, Umschalten wuerde nur neu laden
+  document.addEventListener("pointerdown", () => { getippt = true; }, true);
+  // nie beim Hoeren, Schreiben oder Tippen stoeren, sonst springt die App mittendrin auf Start
+  const frei = () => !erstbesuch && !getippt && $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea");
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (umgeschaltet) location.reload(); });
   navigator.serviceWorker.register("sw.js").then(async reg => {
     const pruefen = () => {
@@ -138,8 +140,9 @@ if ("serviceWorker" in navigator) {
     await bereit; // erst wenn alle Skripte dieser Version laufen
     reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", pruefen));
     reg.installing?.addEventListener("statechange", pruefen);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { pruefen(); reg.update().catch(() => {}); } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { getippt = false; pruefen(); reg.update().catch(() => {}); } });
     pruefen();
+    setInterval(pruefen, 2000); // "installed" kommt manchmal, bevor reg.waiting gesetzt ist, dann bliebe die neue Version liegen
   }).catch(() => {});
 }
 
