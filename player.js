@@ -1,6 +1,6 @@
 "use strict";
 // Spielt ganze Gratis-Hoerbuecher vom Internet Archive, geladene Buecher aus dem Speicher des Geraets.
-const SICHERN_ALLE_MS = 15000;
+const SICHERN_ALLE_MS = 5000;
 const SPEICHER = "buecher";
 const VORLAUF_S = 600;
 const RUECKWEG_S = 30;
@@ -443,6 +443,8 @@ document.addEventListener("keydown", e => {
   if (tun) { e.preventDefault(); tun(); }
 });
 window.addEventListener("pagehide", () => sichereHoerstand(true));
+// Wischt man die App auf dem iPhone weg, kommt oft kein pagehide. Pausiert ist die Stelle schon gesichert.
+document.addEventListener("visibilitychange", () => { if (document.hidden && !ton.paused) sichereHoerstand(true); });
 if ("mediaSession" in navigator) for (const [taste, tun] of Object.entries({play: spiele, pause: () => ton.pause(), seekbackward: () => springe(-sprung()),
   seekforward: () => springe(sprung()), previoustrack: () => wechsle(-1), nexttrack: () => wechsle(1), seekto: e => setzeStelle(e.seekTime)}))
   try { navigator.mediaSession.setActionHandler(taste, tun); } catch { /* Taste auf diesem Geraet nicht vorhanden */ }
