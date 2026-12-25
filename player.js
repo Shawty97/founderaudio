@@ -67,7 +67,7 @@ function starte(q, sekunde, spielen) {
     artwork: [{src: new URL(archivBild(player.titel), location.href).href, ...(player.titel.hoeren.cover && {sizes: "480x480", type: "image/jpeg"})}]});
   zeigeWissen();
   zeigeLauf();
-  if (spielen) ton.play().catch(e => { if (e.name !== "AbortError") melde("Tippe im Player auf Start."); });
+  if (spielen) ton.play().catch(e => { if (e.name === "NotAllowedError") melde("Tippe im Player auf Start."); }); // Ladefehler meldet das error-Ereignis
   // iPhone laedt vor dem Tippen nichts vor; diese Anfrage baut wenigstens die Verbindungen zum Archiv schon auf
   else if (q.url.startsWith("https:")) fetch(q.url, {method: "HEAD"}).catch(() => {});
   // Naechstes Kapitel schon bereitlegen, damit der Wechsel auch bei gesperrtem Bildschirm ohne Wartezeit klappt
@@ -233,7 +233,7 @@ async function holeNaechstes() {
 }
 
 /** Laedt alle Kapitel ins Geraet. Abbruch ist harmlos: vorhandene Kapitel werden beim naechsten Mal uebersprungen. */
-async function ladeAufsGeraet(t, zeige) {
+async function ladeAufsGeraet(t, zeige, signal) {
   try {
     navigator.storage?.persist?.().catch(() => {}); // Firefox fragt nach, das Laden wartet nicht darauf
     if (navigator.serviceWorker?.controller) kapitelListen.delete(t.id); // noch einmal durch den Service Worker, damit auch die Kapitelliste offline da ist
@@ -241,10 +241,11 @@ async function ladeAufsGeraet(t, zeige) {
     if (hatText(t)) await holeText(t);
     let bytes = 0;
     for (const [i, k] of kapitel.entries()) {
+      signal?.throwIfAborted?.();
       zeige(`Lädt ${i + 1} von ${kapitel.length}`);
       let antwort = await speicher.match(k.url);
       if (!antwort) {
-        const r = await fetch(k.url);
+        const r = await fetch(k.url, {signal});
         if (!r.ok) throw new Error(`Kapitel ${i + 1}: ${r.status}`);
         await speicher.put(k.url, r);
         antwort = await speicher.match(k.url);
@@ -259,6 +260,7 @@ async function ladeAufsGeraet(t, zeige) {
     melde(`„${t.titel}“ ist geladen und läuft jetzt ohne Internet.`);
     return true;
   } catch (e) {
+    if (e.name === "AbortError") { melde("Laden angehalten. Beim nächsten Mal geht es dort weiter."); return false; }
     const voll = e.name === "QuotaExceededError";
     if (voll) await entferneVomGeraet(t).catch(() => {}); // halbe Buecher belegen sonst unsichtbar Platz
     melde(voll ? "Zu wenig Platz auf dem Gerät. Lösche ein geladenes Buch und versuche es noch einmal." : `Laden unterbrochen: ${e.message}. Beim nächsten Versuch geht es dort weiter.`);
@@ -295,7 +297,8 @@ for (const art of ["play", "pause"]) ton.addEventListener(art, () => {
   player.takt = Date.now();
   $("p-start").setAttribute("aria-label", ton.paused ? "Abspielen" : "Pause");
 });
-ton.addEventListener("play", () => { player.fortgesetzt = true; });
+ton.addEventListener("play", () => { player.fortgesetzt = player.will = true; });
+ton.addEventListener("pause", () => { if (!ton.error) player.will = false; }); // Pause durch Ladefehler ist kein Wunsch
 ton.addEventListener("playing", () => {
   tonFrei = player.beruehrt = true;
   if (!player.titel) return;
@@ -340,7 +343,36 @@ function zeigeEnde(t, laeuft) {
 let stille = 0;
 ton.addEventListener("waiting", () => { clearTimeout(stille); stille = setTimeout(() => melde("Kein Netz. Es geht weiter, sobald die Verbindung wieder da ist."), 8000); });
 for (const art of ["playing", "pause", "emptied"]) ton.addEventListener(art, () => clearTimeout(stille));
-ton.addEventListener("error", () => { if (!ton.src) return; ton.pause(); melde("Dieses Kapitel lässt sich gerade nicht laden. Internet prüfen und dann auf Start tippen."); });
+/** Ladefehler: Fehlt die Datei beim Anbieter, hilft nur das naechste Kapitel. Sonst fehlt das Netz, dann von selbst weiter, sobald es wieder da ist. */
+const WARTE_HOECHSTENS_MS = 10 * 60000, NEU_VERSUCHEN_MS = 10000;
+let wartetSeit = 0, versuch = 0, wartetAuf = "";
+const vergissWarten = () => { clearTimeout(versuch); wartetSeit = 0; };
+function versucheWeiter() {
+  if (!wartetSeit) return;
+  if (ton.src !== wartetAuf || !ton.paused || Date.now() - wartetSeit > WARTE_HOECHSTENS_MS) return vergissWarten(); // anderes Kapitel gewaehlt, oder der Ton ueberrascht nur noch
+  ladeKapitel(player.nr, stelle());
+}
+ton.addEventListener("error", async () => {
+  if (!ton.src || !player.titel) return;
+  const url = ton.src, wollte = player.will; // ton.paused taugt nicht: Chrome pausiert vor diesem Ereignis
+  ton.pause();
+  const fehlt = url.startsWith("https:") && await fetch(url, {method: "HEAD"}).then(r => r.status === 404 || r.status === 403 || r.status === 410, () => false);
+  if (ton.src !== url) return; // inzwischen laeuft etwas anderes
+  if (fehlt) {
+    vergissWarten();
+    $("p-kaptext").textContent = `Kapitel ${player.nr + 1} fehlt beim Anbieter`;
+    return melde(player.kapitel[player.nr + 1] ? "Dieses Kapitel fehlt gerade beim Anbieter. Tippe auf „Nächstes Kapitel“." : "Dieses Kapitel fehlt gerade beim Anbieter.");
+  }
+  $("p-kaptext").textContent = "Kein Netz. Geht von selbst weiter.";
+  if (!wollte) return;
+  if (!wartetSeit) melde("Kein Netz. Es geht weiter, sobald die Verbindung wieder da ist.");
+  wartetSeit ||= Date.now();
+  wartetAuf = url;
+  clearTimeout(versuch);
+  versuch = setTimeout(versucheWeiter, NEU_VERSUCHEN_MS); // iOS meldet "online" nicht immer
+});
+addEventListener("online", versucheWeiter);
+ton.addEventListener("playing", vergissWarten);
 
 function stelleSchlaf(wert) {
   $("p-schlaf").value = wert;
@@ -361,7 +393,8 @@ function zaehleHoerzeit(ms) {
   ungezaehlt += ms;
   if (ungezaehlt < SICHERN_ALLE_MS) return;
   const alle = hoerzeit(), tag = tagVon(new Date());
-  localStorage.setItem("hoerzeit", JSON.stringify({...alle, [tag]: (alle[tag] || 0) + Math.round(ungezaehlt / 1000)}));
+  try { localStorage.setItem("hoerzeit", JSON.stringify({...alle, [tag]: (alle[tag] || 0) + Math.round(ungezaehlt / 1000)})); }
+  catch { return; } // Speicher voll: spaeter erneut, Schlaf-Timer und Hoerstand laufen weiter
   ungezaehlt = 0;
 }
 

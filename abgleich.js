@@ -171,7 +171,10 @@ function zeigeAbgleich() {
 
 if (ABGLEICH_URL) {
   document.body.append(el("dialog", {id: "abgleich", "aria-labelledby": "a-titel"}));
-  document.querySelector("footer").prepend(el("button", {type: "button", onclick: () => { abgleichMeldung = ""; zeigeAbgleich(); }}, "Alle Geräte gleich"));
+  // Der Dienst hat genau einen Platz. Darum sieht den Knopf nur, wer schon verbunden ist oder in der Suche "abgleich" eingibt.
+  const abgleichKnopf = el("button", {type: "button", hidden: !abgleichLies(), onclick: () => { abgleichMeldung = ""; zeigeAbgleich(); }}, "Alle Geräte gleich");
+  document.querySelector("footer").prepend(abgleichKnopf);
+  $("suche").addEventListener("input", () => { if (einfach($("suche").value).trim() !== "abgleich") return; abgleichKnopf.hidden = false; zeigeAbgleich(); });
   bereit.then(gleicheAb);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) gleicheAb(); });
   addEventListener("online", gleicheAb);

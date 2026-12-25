@@ -162,7 +162,7 @@ function zeile(t, grund, extra) {
       el("span", {}, el("strong", {}, t.titel), el("small", {}, angaben.join(" · ")),
         (t.hoeren?.warum || t.frage) && el("span", {className: "warum"}, t.hoeren?.warum || t.frage),
         grund && el("span", {className: "grund"}, grund),
-        t.hoerbuch === "offen" ? el("small", {}, "Noch ohne Ton") : t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
+        t.hoerbuch === "offen" ? el("small", {}, "Noch ohne Ton") : t.hoeren?.fassung ? el("small", {}, "Hörfassung, nicht das ganze Buch") : t.hoerbuch !== "belegt" && !t.hoeren && el("small", {className: "warn"}, t.hoerbuch === "nur_kurz" ? "Nur Kurzfassung gefunden" : "Hörbuch nicht belegt"))),
     extra, hoerKnopf(t));
 }
 
@@ -179,7 +179,16 @@ const regal = (titel, buecher, alle) => el("section", {className: "regal"},
 
 /** Gehoerte Zeit je Tag. Geht mit in Sicherung und Abgleich, je Tag gilt der groessere Wert. */
 const tagVon = d => d.toLocaleDateString("sv-SE");
-const hoerzeit = () => JSON.parse(localStorage.getItem("hoerzeit") || "{}");
+/** Beschaedigtes beiseitelegen statt die App leer zu lassen. */
+function liesSpeicher(name) {
+  const roh = localStorage.getItem(name) || "{}";
+  try { const w = JSON.parse(roh); if (w && typeof w === "object" && !Array.isArray(w)) return w; } catch { /* unten weiter */ }
+  try { localStorage.setItem(name + "-defekt", roh); } catch { /* Speicher voll */ }
+  localStorage.removeItem(name);
+  melde("Gespeicherte Daten waren beschädigt und wurden beiseitegelegt. Hast du eine Sicherung, lade sie wieder.");
+  return {};
+}
+const hoerzeit = () => liesSpeicher("hoerzeit");
 function zeichneHoerzeit() {
   const alle = hoerzeit(), montag = new Date();
   montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
@@ -234,15 +243,22 @@ function geheZu(ziel) {
 }
 for (const k of document.querySelectorAll("#leiste button")) k.addEventListener("click", () => geheZu(k.dataset.seite));
 
+/** Laufende Downloads: ID zu Abbruch und Text. Die Buchseite darf zwischendurch zu- und wieder aufgehen. */
+const laden = new Map();
+const ladeKnoepfe = t => [...document.querySelectorAll("button[data-laden]")].filter(k => k.dataset.laden === t.id);
 function geraeteKnopf(t) {
-  const knopf = el("button", {type: "button"}, symbol("laden"), st(t).geladen ? "Vom Gerät löschen" : `Offline (${zahl(t.stunden * (t.hoeren.kbit || 64) * MB_JE_STUNDE_JE_KBIT)} MB)`);
+  const knopf = el("button", {type: "button"}, symbol("laden"), laden.get(t.id)?.text || (st(t).geladen ? "Vom Gerät löschen" : `Offline (${zahl(t.stunden * (t.hoeren.kbit || 64) * MB_JE_STUNDE_JE_KBIT)} MB)`));
+  knopf.dataset.laden = t.id;
   knopf.onclick = async () => {
     if (t.hoeren.eigen) return void await loescheEigenes(t);
-    const drauf = st(t).geladen;
-    knopf.disabled = true;
-    const ok = drauf ? await entferneVomGeraet(t) : await ladeAufsGeraet(t, text => { knopf.textContent = text; });
+    if (laden.has(t.id)) return laden.get(t.id).abbruch.abort();
+    const drauf = st(t).geladen, lauf = {abbruch: new AbortController(), text: ""};
+    const zeige = text => { lauf.text = text + " · Stopp"; for (const k of ladeKnoepfe(t)) k.textContent = lauf.text; };
+    if (!drauf) { laden.set(t.id, lauf); zeige("Lädt"); } else knopf.disabled = true;
+    const ok = drauf ? await entferneVomGeraet(t) : await ladeAufsGeraet(t, zeige, lauf.abbruch.signal);
+    laden.delete(t.id);
     knopf.disabled = false;
-    knopf.textContent = st(t).geladen ? "Vom Gerät löschen" : ok ? "Offline laden" : "Weiter laden";
+    for (const k of [...new Set([knopf, ...ladeKnoepfe(t)])]) k.textContent = st(t).geladen ? "Vom Gerät löschen" : ok ? "Offline laden" : "Weiter laden";
   };
   return knopf;
 }
@@ -323,6 +339,7 @@ function oeffne(t, kapitel) {
     el("button", {type: "button", className: "schliessen", "aria-label": "Schließen", onclick: async () => { if (await sichere()) d.close(); }}, symbol("zu")),
     el("div", {className: "kopf"}, t.hoeren && el("img", {className: "hinter", src: archivBild(t), alt: ""}), cover(t),
       el("h2", {id: "d-titel", tabIndex: -1, autofocus: true}, t.titel), el("p", {}, t.autor), el("p", {className: "leise"}, [t.jahr, laenge(t), t.hoeren && `${t.hoeren.kapitel} Kapitel`].filter(Boolean).join(" · ")),
+      t.hoeren?.fassung && el("p", {className: "leise"}, "Hörfassung, nicht das ganze Buch"),
       hoererText(t) && el("p", {className: "leise"}, hoererText(t))),
     t.hoeren && el("button", {type: "button", className: "hoeren breit", onclick: () => { d.close(); hoere(t); }}, symbol("spiel"), s.kapitel != null ? `Weiter ab Kapitel ${s.kapitel + 1}` : "Hören"),
     offen && el("label", {className: "datei hoeren breit"}, "Hörbuch hinzufügen", tonWahl(f => { d.close(); zeigeEigenes(f, t); })),
@@ -341,7 +358,7 @@ function oeffne(t, kapitel) {
     lesezeichen(t).length > 0 && el("div", {}, el("h3", {}, "Lesezeichen"), el("div", {className: "marken"}, ...lesezeichen(t).map(m =>
       el("button", {type: "button", onclick: async () => { if (!await sichere()) return; d.close(); springeZu(t, m); }}, symbol("merken"), `Kapitel ${m.kapitel + 1}, ${m.zeit}`, el("small", {}, m.name))))),
     t.hoeren && aehnliche(t, 8).length > 0 && regal("Ähnliche Bücher", aehnliche(t, 8).map(x => kachel(x, async () => { if (await sichere()) { d.close(); setTimeout(() => oeffne(x)); } }))),
-    t.hoeren?.eigen ? el("p", {className: "leise"}, "Deine eigene Datei. Sie liegt nur auf diesem Gerät.") : t.hoeren?.seite ? el("p", {className: "leise"}, "Auf Deutsch, vom Autor selbst kostenlos als Podcast angeboten. ", link(t.hoeren.seite, "Seite des Autors")) : t.hoeren && el("p", {className: "leise"}, "LibriVox, gelesen von Freiwilligen" + (t.hoeren.uebersetzer ? `, übersetzt von ${t.hoeren.uebersetzer}` : "") + ". ", link(t.hoeren.archiv, "Dateien zum Mitnehmen"), " · ", link(t.hoeren.url, "LibriVox")),
+    t.hoeren?.eigen ? el("p", {className: "leise"}, "Deine eigene Datei. Sie liegt nur auf diesem Gerät.") : t.hoeren?.fassung ? el("div", {}, el("p", {className: "leise"}, "Hörfassung von FounderAudio: die wichtigsten Ideen in eigenen Worten, gesprochen von einer Computerstimme. Nicht das Buch selbst. Hast du das ganze Hörbuch als MP3 oder M4B? Dann ersetzt es diese Fassung."), el("label", {className: "datei"}, "Hörbuch hinzufügen", tonWahl(f => { d.close(); zeigeEigenes(f, t); }))) : t.hoeren?.seite ? el("p", {className: "leise"}, "Auf Deutsch, vom Autor selbst kostenlos als Podcast angeboten. ", link(t.hoeren.seite, "Seite des Autors")) : t.hoeren && el("p", {className: "leise"}, "LibriVox, gelesen von Freiwilligen" + (t.hoeren.uebersetzer ? `, übersetzt von ${t.hoeren.uebersetzer}` : "") + ". ", link(t.hoeren.archiv, "Dateien zum Mitnehmen"), " · ", link(t.hoeren.url, "LibriVox")),
     !t.hoeren?.warum && el("p", {}, t.frage), t.hinweis && el("p", {className: "warn"}, t.hinweis),
     a?.hoerprobe && el("div", {}, el("h3", {}, "Hörprobe"), el("audio", {controls: true, preload: "none", src: a.hoerprobe})),
     el("h3", {}, "Mein Stand"), el("div", {className: "knoepfe"}, !EIGENSTAENDIG && haken("besitz", "Besitze ich"), !EIGENSTAENDIG && haken("geladen", "Auf Festplatte"), gehoert),
@@ -405,7 +422,7 @@ const bereit = Promise.all([rufe("/api/daten"), skripteDa]).then(([d]) => {
     $(feld).value = localStorage.getItem(feld) || (feld === "minuten" ? "60" : "1");
     $(feld).addEventListener("input", () => { localStorage.setItem(feld, $(feld).value); zeichne(); });
   }
-  $("kategorie").append(...[...new Set([...katalog.filter(t => t.hoerbuch === "offen" || t.hoeren?.seite), ...katalog].map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
+  $("kategorie").append(...[...new Set([...katalog.filter(t => t.hoerbuch === "offen" || t.hoeren?.seite || t.hoeren?.fassung), ...katalog].map(t => t.kategorie))].map(k => el("option", {value: k}, k)));
   zeichne();
   const zuerst = angefangen()[0] || katalog.find(t => t.hoeren?.platz === 1);
   if (zuerst) hoere(zuerst, false); // zuletzt gehoertes Buch, sonst Platz 1 bereitlegen

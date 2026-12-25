@@ -7,7 +7,7 @@ const LOKAL_PRUEFUNG = {
   ...Object.fromEntries(["geaendert", "stelle_am"].map(f => [f, v => typeof v === "string" && !Number.isNaN(Date.parse(v))])),
   ...Object.fromEntries(["naechstes", "bytes", "kapitel", "sekunde"].map(f => [f, v => v === null || (Number.isSafeInteger(v) && v >= 0)])),
 };
-const lokalLies = () => JSON.parse(localStorage.getItem(LOKAL_STAND) || "{}");
+const lokalLies = () => liesSpeicher(LOKAL_STAND);
 const lokalSchreibe = s => localStorage.setItem(LOKAL_STAND, JSON.stringify(s));
 
 function lokalPruefe(werte) {

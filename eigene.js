@@ -22,18 +22,19 @@ function eigenesCover(titel, autor) {
 const eigenesBuch = e => ({id: e.id, titel: e.titel, autor: e.autor, kategorie: "Eigene Hörbücher", frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "gratis",
   stunden: e.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {eigen: true, platz: null, kapitel: e.kapitel.length, abrufe: 0, cover: eigenesCover(e.titel, e.autor)}});
 
-/** Deutsche Buecher aus data/autoren.json: manche bietet der Autor selbst gratis an, die uebrigen haben noch keinen Ton. */
+/** Deutsche Buecher aus data/autoren.json: manche bietet der Autor selbst gratis an, zu anderen gibt es eine Hoerfassung (eigener Text, Computerstimme), die uebrigen haben noch keinen Ton. */
 let autoren = {buecher: [], regal: []};
 const DEUTSCH = "Auf Deutsch";
 const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: DEUTSCH, frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
-  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, kbit: 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
+  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, fassung: !!b.hoerfassung, kbit: b.hoerfassung ? 64 : 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
 const offenesBuch = r => ({id: eigeneId(r.titel, r.autor), titel: r.titel, autor: r.autor, kategorie: DEUTSCH, frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "offen", cover: eigenesCover(r.titel, r.autor)});
 
-/** Alle Buecher neben dem LibriVox-Katalog, hoerbare zuerst. Eine eigene Datei ersetzt den Eintrag ohne Ton. */
+/** Alle Buecher neben dem LibriVox-Katalog, hoerbare zuerst. Eine eigene Datei ersetzt den Eintrag ohne Ton und die Hoerfassung. */
 function weitereBuecher() {
-  const offen = autoren.regal.filter(r => !autoren.buecher.some(b => b.titel === r.titel)).map(offenesBuch), deutsch = new Set(offen.map(t => t.id));
+  const offen = autoren.regal.filter(r => !autoren.buecher.some(b => b.titel === r.titel)).map(offenesBuch), fassungen = autoren.buecher.filter(b => b.hoerfassung);
+  const deutsch = new Set([...offen.map(t => t.id), ...fassungen.map(b => eigeneId(b.titel, b.autor))]);
   const eigene = eigeneLies().map(eigenesBuch).map(t => deutsch.has(t.id) ? {...t, kategorie: DEUTSCH} : t), da = new Set(eigene.map(t => t.id));
-  return [...autoren.buecher.map(autorenBuch), ...eigene, ...offen.filter(t => !da.has(t.id))];
+  return [...autoren.buecher.filter(b => !b.hoerfassung || !da.has(eigeneId(b.titel, b.autor))).map(autorenBuch), ...eigene, ...offen.filter(t => !da.has(t.id))];
 }
 
 /** Laenge einer Datei, 0 wenn der Browser sie nicht nennt. Wirft, wenn er sie nicht abspielen kann. */
@@ -63,7 +64,7 @@ async function nimmEigenes(dateien, titel, autor, zeige) {
     const e = {id, titel, autor, kapitel};
     eigeneSchreibe([...eigeneLies(), e]);
     const t = weitereBuecher().find(x => x.id === id);
-    katalog = [...katalog.filter(x => x.id !== id), t];
+    katalog = [...katalog.filter(x => x.id !== id && !(x.hoeren?.fassung && eigeneId(x.titel, x.autor) === id)), t];
     await speichere(t, {geladen: 1, bytes});
     return t;
   } catch (f) {
