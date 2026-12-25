@@ -71,7 +71,7 @@ function verbindung(v, zu = tun => tun()) {
   return el("div", {className: "verbindung"}, el("h4", {}, v.titel), el("p", {}, v.text), ...v.seiten.map(s => {
     const t = buchZu(s.buch);
     return t && el("button", {type: "button", onclick: () => zu(() => setTimeout(() => oeffne(t, s.kapitel)))}, cover(t, 100),
-      el("span", {}, el("strong", {}, t.autor), el("span", {}, s.haltung), el("q", {lang: "en"}, s.beleg)), symbol("weiter"));
+      el("span", {}, el("strong", {}, t.autor), el("span", {}, s.haltung), el("q", {lang: t.hoeren.gehirn ? "de" : "en"}, s.beleg)), symbol("weiter"));
   }));
 }
 

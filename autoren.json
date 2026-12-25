@@ -405,6 +405,174 @@
      "url": "https://traffic.libsyn.com/radg-podcast/74_Outtakes.mp3"
     }
    ]
+  },
+  {
+   "id": "fassung-wie-man-freunde-gewinnt",
+   "titel": "Wie man Freunde gewinnt",
+   "autor": "Dale Carnegie",
+   "jahr": null,
+   "hoerfassung": true,
+   "gehirn": 900001,
+   "seite": "https://shawty97.github.io/founderaudio/",
+   "kapitel": [
+    {
+     "titel": "Worum es geht",
+     "sekunden": 106,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/01.m4a"
+    },
+    {
+     "titel": "Warum Kritik selten das bringt, was du willst",
+     "sekunden": 103,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/02.m4a"
+    },
+    {
+     "titel": "Anerkennung, die ehrlich ist",
+     "sekunden": 114,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/03.m4a"
+    },
+    {
+     "titel": "Echtes Interesse an anderen",
+     "sekunden": 129,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/04.m4a"
+    },
+    {
+     "titel": "Zuhören als Fähigkeit",
+     "sekunden": 112,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/05.m4a"
+    },
+    {
+     "titel": "Streit vermeiden, Fehler zugeben",
+     "sekunden": 127,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/06.m4a"
+    },
+    {
+     "titel": "Menschen führen, ohne zu verletzen",
+     "sekunden": 125,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/07.m4a"
+    },
+    {
+     "titel": "Was du kritisch sehen solltest",
+     "sekunden": 114,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/08.m4a"
+    },
+    {
+     "titel": "Deine Aufgabe für heute",
+     "sekunden": 96,
+     "url": "https://shawty97.github.io/founderaudio/ton/wie-man-freunde-gewinnt/09.m4a"
+    }
+   ]
+  },
+  {
+   "id": "fassung-rich-dad-poor-dad",
+   "titel": "Rich Dad Poor Dad",
+   "autor": "Robert T. Kiyosaki",
+   "jahr": null,
+   "hoerfassung": true,
+   "gehirn": 900002,
+   "seite": "https://shawty97.github.io/founderaudio/",
+   "kapitel": [
+    {
+     "titel": "Worum es geht",
+     "sekunden": 140,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/01.m4a"
+    },
+    {
+     "titel": "Einkommen ist nicht Vermögen",
+     "sekunden": 103,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/02.m4a"
+    },
+    {
+     "titel": "Zwei Spalten, die alles ordnen",
+     "sekunden": 105,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/03.m4a"
+    },
+    {
+     "titel": "Wofür du dein Geld arbeiten lässt",
+     "sekunden": 116,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/04.m4a"
+    },
+    {
+     "titel": "Warum Wissen über Geld zählt",
+     "sekunden": 133,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/05.m4a"
+    },
+    {
+     "titel": "Aufbauen, während du noch arbeitest",
+     "sekunden": 131,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/06.m4a"
+    },
+    {
+     "titel": "Angst, Gier und die innere Stimme",
+     "sekunden": 143,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/07.m4a"
+    },
+    {
+     "titel": "Was du kritisch sehen solltest",
+     "sekunden": 125,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/08.m4a"
+    },
+    {
+     "titel": "Deine Aufgabe für heute",
+     "sekunden": 132,
+     "url": "https://shawty97.github.io/founderaudio/ton/rich-dad-poor-dad/09.m4a"
+    }
+   ]
+  },
+  {
+   "id": "fassung-7-wege",
+   "titel": "Die 7 Wege zur Effektivität",
+   "autor": "Stephen R. Covey",
+   "jahr": null,
+   "hoerfassung": true,
+   "gehirn": 900003,
+   "seite": "https://shawty97.github.io/founderaudio/",
+   "kapitel": [
+    {
+     "titel": "Worum es geht",
+     "sekunden": 109,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/01.m4a"
+    },
+    {
+     "titel": "Charakter statt Tricks",
+     "sekunden": 126,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/02.m4a"
+    },
+    {
+     "titel": "Der Kreis, den du bewegen kannst",
+     "sekunden": 130,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/03.m4a"
+    },
+    {
+     "titel": "Erst die Richtung, dann die Zeit",
+     "sekunden": 143,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/04.m4a"
+    },
+    {
+     "titel": "Beziehungen als Konto",
+     "sekunden": 123,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/05.m4a"
+    },
+    {
+     "titel": "Zuhören und gemeinsam mehr schaffen",
+     "sekunden": 122,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/06.m4a"
+    },
+    {
+     "titel": "Die Kraft erneuern",
+     "sekunden": 124,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/07.m4a"
+    },
+    {
+     "titel": "Was du kritisch sehen solltest",
+     "sekunden": 99,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/08.m4a"
+    },
+    {
+     "titel": "Deine Aufgabe für heute",
+     "sekunden": 93,
+     "url": "https://shawty97.github.io/founderaudio/ton/7-wege/09.m4a"
+    }
+   ]
   }
  ],
  "regal": [
