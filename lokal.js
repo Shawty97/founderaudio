@@ -119,7 +119,10 @@ document.addEventListener("click", async e => {
   e.preventDefault();
   const datei = new File([JSON.stringify(await lokal("/api/sicherung"))], `FounderAudio-Sicherung-${new Date().toISOString().slice(0, 10)}.json`, {type: "application/json"});
   if (navigator.canShare?.({files: [datei]})) {
-    return navigator.share({files: [datei]}).then(merkeSicherung).catch(f => { if (f.name !== "AbortError") melde("Nicht gesichert: " + f.message); });
+    try { await navigator.share({files: [datei]}); return merkeSicherung(); } catch (f) {
+      if (f.name === "AbortError") return;
+      if (f.name !== "NotAllowedError") return melde("Nicht gesichert: " + f.message);
+    } // Teilen verboten, etwa weil Android diese Dateiart nicht teilt: dann als Download
   }
   const url = URL.createObjectURL(datei);
   Object.assign(document.createElement("a"), {href: url, download: datei.name}).click();
@@ -131,7 +134,7 @@ if ("serviceWorker" in navigator) {
   const erstbesuch = !navigator.serviceWorker.controller; // dann ist alles frisch, Umschalten wuerde nur neu laden
   document.addEventListener("pointerdown", () => { getippt = true; }, true);
   // nie beim Hoeren, Schreiben oder Tippen stoeren, sonst springt die App mittendrin auf Start
-  const frei = () => !erstbesuch && !getippt && $("ton").paused && !$("detail").open && !document.activeElement?.matches("input, textarea");
+  const frei = () => !erstbesuch && !getippt && $("ton").paused && !laden.size && !nimmtAuf && !$("detail").open && !document.activeElement?.matches("input, textarea");
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (umgeschaltet) location.reload(); });
   navigator.serviceWorker.register("sw.js").then(async reg => {
     const pruefen = () => {

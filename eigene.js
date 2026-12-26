@@ -47,11 +47,13 @@ const tonLaenge = datei => new Promise((gut, schlecht) => {
   a.src = url;
 });
 
+let nimmtAuf = false; // haelt ein Update zurueck, bis die Dateien uebernommen sind
 async function nimmEigenes(dateien, titel, autor, zeige) {
   const id = eigeneId(titel, autor), stapel = `/eigen/${id}/${Date.now()}/`, speicher = await caches.open(SPEICHER), kapitel = [];
   let bytes = 0;
   if (eigeneLies().some(e => e.id === id)) throw new Error("Dieses Buch ist schon da. Lösche es zuerst, wenn du es ersetzen willst.");
   navigator.storage?.persist?.().catch(() => {});
+  nimmtAuf = true;
   try {
     for (const [i, datei] of dateien.entries()) {
       zeige(`Übernimmt ${i + 1} von ${dateien.length}`);
@@ -71,7 +73,7 @@ async function nimmEigenes(dateien, titel, autor, zeige) {
     for (const k of kapitel) await speicher.delete(k.url);
     if (f.name === "QuotaExceededError") throw new Error("Zu wenig Platz auf dem Gerät.");
     throw f;
-  }
+  } finally { nimmtAuf = false; }
 }
 
 async function loescheEigenes(t) {

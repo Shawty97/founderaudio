@@ -40,13 +40,16 @@ function zeigeWissen() {
 
 async function sichereHoerstand(beimVerlassen = false) {
   if (!player.titel || !player.kapitel.length || !player.beruehrt) return; // nur bereitgelegt zaehlt nicht als gehoert
+  const id = player.titel.id, werte = {kapitel: player.nr, sekunde: Math.floor(stelle())}, marke = [id, werte.kapitel, werte.sekunde].join(" ");
+  if (beimVerlassen && marke === player.marke) return; // sonst bekommt eine alte Stelle eine neue Zeit und gewinnt beim Abgleich gegen das andere Geraet
   Object.assign(player, {gesichert: Date.now(), fortgesetzt: false});
-  const id = player.titel.id, werte = {kapitel: player.nr, sekunde: Math.floor(stelle())};
-  stand = {...stand, [id]: {...LEER, ...stand[id], ...werte, geaendert: new Date().toISOString()}};
+  const jetzt = new Date().toISOString();
+  stand = {...stand, [id]: {...LEER, ...stand[id], ...werte, stelle_am: jetzt, geaendert: jetzt}};
   if (!beimVerlassen && seite === "start") zeichneWeiter();
   try {
     await rufe("/api/stand/" + encodeURIComponent(id),
       {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(werte), keepalive: beimVerlassen});
+    player.marke = marke;
   } catch (e) { if (!beimVerlassen) melde("Hörstand nicht gespeichert: " + e.message); }
 }
 
@@ -125,7 +128,12 @@ async function hoere(t, spielen = true) {
 
 /** Vor dem ersten Laden kennt das Audio-Element keine Stelle, dann merkt sie sich der Player. */
 const stelle = () => player.start || ton.currentTime || 0;
-const setzeStelle = s => { if (ton.readyState) ton.currentTime = s; else { player.start = s; zeigeLauf(); } };
+let sprungZeit = 0;
+const setzeStelle = s => {
+  if (ton.readyState) ton.currentTime = s; else { player.start = s; zeigeLauf(); }
+  clearTimeout(sprungZeit); // beim Hoeren sichert der Takt, in der Pause sonst niemand
+  if (ton.paused) sprungZeit = setTimeout(() => { if (ton.paused) sichereHoerstand(); }, 400);
+};
 const springe = s => setzeStelle(Math.max(0, Math.min(ton.duration || player.kapitel[player.nr]?.sekunden || Infinity, stelle() + s)));
 const wechsle = schritt => { if (player.kapitel[player.nr + schritt]) merkeRueckweg(); return ladeKapitel(player.nr + schritt); };
 
@@ -282,8 +290,10 @@ ton.addEventListener("loadedmetadata", () => {
 ton.addEventListener("timeupdate", () => {
   zeigeLauf();
   if (!ton.paused) holeNaechstes();
-  const jetzt = Date.now(), vergangen = ton.paused ? 0 : jetzt - player.takt;
-  player.takt = jetzt;
+  // Im Funkloch laeuft die Uhr weiter, der Ton nicht. Nach einem Sprung laeuft der Ton voraus. Der kleinere Wert ist die gehoerte Zeit
+  const jetzt = Date.now(), gelaufen = Math.max(0, ton.currentTime - player.taktStelle) * 1000 / ton.playbackRate;
+  const vergangen = ton.paused ? 0 : Math.min(jetzt - player.takt, gelaufen);
+  Object.assign(player, {takt: jetzt, taktStelle: ton.currentTime});
   zaehleHoerzeit(vergangen);
   if (player.schlafRest) { // zaehlt nur gehoerte Zeit, Pausen verbrauchen nichts
     player.schlafRest -= vergangen;
@@ -294,7 +304,7 @@ ton.addEventListener("timeupdate", () => {
 for (const art of ["play", "pause"]) ton.addEventListener(art, () => {
   $("player").classList.toggle("laeuft", !ton.paused);
   player.pausiert = ton.paused ? Date.now() : 0;
-  player.takt = Date.now();
+  Object.assign(player, {takt: Date.now(), taktStelle: ton.currentTime});
   $("p-start").setAttribute("aria-label", ton.paused ? "Abspielen" : "Pause");
 });
 ton.addEventListener("play", () => { player.fortgesetzt = player.will = true; });
@@ -430,6 +440,7 @@ $("p-lauf").addEventListener("change", e => {
   if (ziehtVon && Math.abs(Number(e.target.value) - ziehtVon.sekunde) > RUECKWEG_S) merkeRueckweg(ziehtVon);
   ziehtVon = null;
   player.beruehrt = true;
+  if (ton.paused) sichereHoerstand();
 });
 $("p-kapitel").addEventListener("click", zeigeInhalt);
 $("p-kap-zurueck").addEventListener("click", () => wechsle(-1));

@@ -169,9 +169,10 @@ function zeile(t, grund, extra) {
     extra, hoerKnopf(t));
 }
 
+const zuletztGehoert = t => Date.parse(st(t).stelle_am || st(t).geaendert); // Merken oder Laden ist kein Hoeren
 /** Zuletzt gehoerte Buecher mit einem Tipp fortsetzen. */
 const angefangen = () => katalog.filter(t => t.hoeren && st(t).kapitel != null && st(t).gehoert !== "fertig")
-  .sort((a, b) => Date.parse(st(b).geaendert) - Date.parse(st(a).geaendert));
+  .sort((a, b) => zuletztGehoert(b) - zuletztGehoert(a));
 
 /** Anteil des Buchs, der schon gehoert ist, nach Kapiteln geschaetzt. */
 const anteil = t => Math.min(1, (st(t).kapitel || 0) / (t.hoeren.kapitel || 1));
