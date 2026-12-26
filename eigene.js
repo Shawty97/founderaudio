@@ -15,8 +15,8 @@ function eigenesCover(titel, autor) {
   const ton = COVERTOENE[[...titel].reduce((a, z) => a + z.codePointAt(0), 0) % COVERTOENE.length];
   const sauber = x => x.replace(/[<>&"']/g, "");
   const zeilen = sauber(titel).split(/\s+/).reduce((z, w) => ((z[z.length - 1] + " " + w).trim().length > 14 ? [...z, w] : [...z.slice(0, -1), (z[z.length - 1] + " " + w).trim()]), [""]).filter(Boolean).slice(0, 5);
-  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480"><rect width="480" height="480" fill="${ton}"/><g fill="#f3ead8" font-family="Georgia,serif" font-weight="bold" font-size="46">${
-    zeilen.map((z, i) => `<text x="36" y="${90 + i * 58}">${z.slice(0, 18)}</text>`).join("")}</g><text x="36" y="440" fill="#e5b95c" font-family="Georgia,serif" font-size="26">${sauber(autor).slice(0, 30)}</text></svg>`);
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480"><rect width="480" height="480" fill="${ton}"/><g fill="#f3ead8" font-family="Georgia,serif" font-weight="bold" font-size="${Math.min(46, Math.floor(46 * 14 / Math.max(...zeilen.map(z => z.length), 1)))}">${
+    zeilen.map((z, i) => `<text x="36" y="${90 + i * 58}">${z.slice(0, 26)}</text>`).join("")}</g><text x="36" y="440" fill="#e5b95c" font-family="Georgia,serif" font-size="26">${sauber(autor).slice(0, 30)}</text></svg>`);
 }
 
 const eigenesBuch = e => ({id: e.id, titel: e.titel, autor: e.autor, kategorie: "Eigene Hörbücher", frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "gratis",
@@ -25,8 +25,8 @@ const eigenesBuch = e => ({id: e.id, titel: e.titel, autor: e.autor, kategorie: 
 /** Deutsche Buecher aus data/autoren.json: manche bietet der Autor selbst gratis an, zu anderen gibt es eine Hoerfassung (eigener Text, Computerstimme), die uebrigen haben noch keinen Ton. */
 let autoren = {buecher: [], regal: []};
 const DEUTSCH = "Auf Deutsch";
-const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: DEUTSCH, frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
-  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, fassung: !!b.hoerfassung, gehirn: b.gehirn, kbit: b.hoerfassung ? 64 : 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
+const autorenBuch = b => ({id: b.id, titel: b.titel, autor: b.autor, kategorie: b.bereich || DEUTSCH, frage: "", jahr: b.jahr, rang: 0, ausgaben: [], hoerbuch: "gratis",
+  stunden: b.kapitel.reduce((a, k) => a + k.sekunden, 0) / 3600, hoeren: {seite: b.seite, sprache: b.sprache, podcast: !!b.bereich, fassung: !!b.hoerfassung, gehirn: b.gehirn, kbit: b.hoerfassung ? 64 : 130, platz: null, kapitel: b.kapitel.length, abrufe: 0, cover: eigenesCover(b.titel, b.autor)}});
 const offenesBuch = r => ({id: eigeneId(r.titel, r.autor), titel: r.titel, autor: r.autor, kategorie: DEUTSCH, frage: "", jahr: null, rang: 0, ausgaben: [], hoerbuch: "offen", cover: eigenesCover(r.titel, r.autor)});
 
 /** Alle Buecher neben dem LibriVox-Katalog, hoerbare zuerst. Eine eigene Datei ersetzt den Eintrag ohne Ton und die Hoerfassung. */
